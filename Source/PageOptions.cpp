@@ -32,7 +32,7 @@ static constexpr std::array<std::pair<std::string_view, bool>, 4> wrapModes {{
     { Id::wordValue, true }
 }};
 
-static constexpr std::array<std::pair<std::string_view, int>, 12> componentNames {{
+static const std::array<std::pair<std::string_view, int>, 12> componentNames {{
     { Id::styleChanges, PageOptions::Component::changes },
     { Id::styleGrid, PageOptions::Component::grid },
     { Id::styleRule, PageOptions::Component::rule },
@@ -41,7 +41,7 @@ static constexpr std::array<std::pair<std::string_view, int>, 12> componentNames
     { Id::styleHeaderFilesize, PageOptions::Component::headerFileSize },
     { Id::styleNumbers, PageOptions::Component::numbers },
     { Id::styleSnip, PageOptions::Component::snip },
-    { Id::defaultValue, defaultComponents },
+    { jam::Strings::getView (Id::defaultValue.toString()), defaultComponents },
     { Id::autoValue, defaultComponents },
     { Id::fullValue, allComponents },
     { Id::plainValue, noComponents }
@@ -177,7 +177,7 @@ static std::string_view getStyleText (const Arguments& commandLine, const Argume
     if (styleFlag.compare (Id::plainOption) == 0)
         return Id::plainValue;
 
-    return getValueText (commandLine, configuration, Id::styleOption, Id::defaultValue);
+    return getValueText (commandLine, configuration, Id::styleOption, jam::Strings::getView (Id::defaultValue.toString()));
 }
 
 static std::optional<bool> parseBinaryText (const Arguments& commandLine, const Arguments& configuration)

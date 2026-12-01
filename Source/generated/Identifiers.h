@@ -157,7 +157,6 @@ namespace Id
     static constexpr std::string_view characterValue                 { "character"                                                 };///< Wrap at the width, by character.
     static constexpr std::string_view wordValue                      { "word"                                                      };///< Wrap at the last space before the width.
     static constexpr std::string_view plainValue                     { "plain"                                                     };///< Style set without components.
-    static constexpr std::string_view defaultValue                   { "default"                                                   };///< Style set of grid, header, numbers and snip.
     static constexpr std::string_view fullValue                      { "full"                                                      };///< Style set of default and the file size.
     static constexpr std::string_view styleChanges                   { "changes"                                                   };///< Git change column.
     static constexpr std::string_view styleGrid                      { "grid"                                                      };///< Line between the gutter and the text.

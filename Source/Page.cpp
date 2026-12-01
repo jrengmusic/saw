@@ -212,7 +212,7 @@ static std::string_view getDetectionName (std::string_view displayPath, const Pa
 
 static bool isNoTheme (std::string_view themeName)
 {
-    return themeName.empty() or themeName.compare (Id::autoValue) == 0 or themeName.compare (Id::defaultValue) == 0;
+    return themeName.empty() or themeName.compare (Id::autoValue) == 0 or themeName.compare (jam::Strings::getView (Id::defaultValue.toString())) == 0;
 }
 
 static std::unique_ptr<Input> getThemeSheet (const PageConfiguration& configuration, std::string_view themeName)
