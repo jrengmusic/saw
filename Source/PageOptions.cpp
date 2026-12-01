@@ -32,21 +32,6 @@ static constexpr std::array<std::pair<std::string_view, bool>, 4> wrapModes {{
     { Id::wordValue, true }
 }};
 
-static const std::array<std::pair<std::string_view, int>, 12> componentNames {{
-    { Id::styleChanges, PageOptions::Component::changes },
-    { Id::styleGrid, PageOptions::Component::grid },
-    { Id::styleRule, PageOptions::Component::rule },
-    { Id::styleHeader, PageOptions::Component::headerFileName },
-    { Id::styleHeaderFilename, PageOptions::Component::headerFileName },
-    { Id::styleHeaderFilesize, PageOptions::Component::headerFileSize },
-    { Id::styleNumbers, PageOptions::Component::numbers },
-    { Id::styleSnip, PageOptions::Component::snip },
-    { jam::Strings::getView (Id::defaultValue.toString()), defaultComponents },
-    { Id::autoValue, defaultComponents },
-    { Id::fullValue, allComponents },
-    { Id::plainValue, noComponents }
-}};
-
 Arguments PageOptions::getArguments (juce::Span<const std::string_view> argumentList)
 {
     return Arguments { argumentList,
@@ -237,6 +222,21 @@ static bool isEverySigned (const jam::Strings& parts)
 
 static std::optional<int> getComponentValue (std::string_view componentName)
 {
+    static const std::array<std::pair<std::string_view, int>, 12> componentNames {{
+        { Id::styleChanges, PageOptions::Component::changes },
+        { Id::styleGrid, PageOptions::Component::grid },
+        { Id::styleRule, PageOptions::Component::rule },
+        { Id::styleHeader, PageOptions::Component::headerFileName },
+        { Id::styleHeaderFilename, PageOptions::Component::headerFileName },
+        { Id::styleHeaderFilesize, PageOptions::Component::headerFileSize },
+        { Id::styleNumbers, PageOptions::Component::numbers },
+        { Id::styleSnip, PageOptions::Component::snip },
+        { jam::Strings::getView (Id::defaultValue.toString()), defaultComponents },
+        { Id::autoValue, defaultComponents },
+        { Id::fullValue, allComponents },
+        { Id::plainValue, noComponents }
+    }};
+
     for (const auto& [name, components] : componentNames)
         if (name.compare (componentName) == 0) return components;
 
