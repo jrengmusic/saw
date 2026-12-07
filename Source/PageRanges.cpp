@@ -238,12 +238,12 @@ std::string_view PageRanges::getRangeBytes (std::string_view bytes, juce::Range<
     return bytes.substr (startOffset, endOffset - startOffset);
 }
 
-std::string PageRanges::getJoinedBytes (std::string_view bytes, const jam::Array<juce::Range<int>>& lineRanges)
+jam::String PageRanges::getJoinedBytes (std::string_view bytes, const jam::Array<juce::Range<int>>& lineRanges)
 {
-    std::string joined;
+    jam::String joined;
 
     for (const auto& lineRange : lineRanges)
-        jam::Format::appendBytes (joined, getRangeBytes (bytes, lineRange));
+        jam::String::appendBytes (joined, getRangeBytes (bytes, lineRange));
 
     return joined;
 }

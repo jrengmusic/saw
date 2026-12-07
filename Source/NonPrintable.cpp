@@ -60,18 +60,18 @@ static constexpr std::array<std::pair<char32_t, char32_t>, 7> sanitizedRanges {{
     { 0xfeff, 0xfeff }
 }};
 
-static void appendUnicodeControl (std::string& output, unsigned char byte)
+static void appendUnicodeControl (jam::String& output, unsigned char byte)
 {
     if (byte == deleteByte)
-        jam::Format::appendUtf8 (output, static_cast<juce::juce_wchar> (deletePicture));
+        jam::Codec::Utf8::appendEncoded (output, static_cast<juce::juce_wchar> (deletePicture));
     else
-        jam::Format::appendUtf8 (output, static_cast<juce::juce_wchar> (controlPicturesStart + byte));
+        jam::Codec::Utf8::appendEncoded (output, static_cast<juce::juce_wchar> (controlPicturesStart + byte));
 }
 
-static void appendCaretControl (std::string& output, unsigned char byte)
+static void appendCaretControl (jam::String& output, unsigned char byte)
 {
-    jam::Format::appendByte (output, caretPrefix);
-    jam::Format::appendByte (output, static_cast<char> (byte ^ caretMask));
+    jam::String::appendByte (output, caretPrefix);
+    jam::String::appendByte (output, static_cast<char> (byte ^ caretMask));
 }
 
 static constexpr std::array controlAppenders { &appendUnicodeControl, &appendCaretControl };
@@ -81,43 +81,43 @@ static constexpr std::array<std::pair<std::string_view, NonPrintable::Notation>,
     { Id::caretNotation, NonPrintable::Notation::caret }
 }};
 
-static void appendControlByte (std::string& output, unsigned char byte, NonPrintable::Notation notation)
+static void appendControlByte (jam::String& output, unsigned char byte, NonPrintable::Notation notation)
 {
     controlAppenders.at (static_cast<size_t> (notation)) (output, byte);
 
     if (byte == lineFeedByte)
-        jam::Format::appendByte (output, newlineChar);
+        jam::String::appendByte (output, newlineChar);
 }
 
-static void appendCodepointEscape (std::string& output, char32_t codepoint)
+static void appendCodepointEscape (jam::String& output, char32_t codepoint)
 {
-    jam::Format::appendByte (output, escapeCharacter);
-    jam::Format::appendByte (output, codepointEscapeMarker);
-    jam::Format::appendByte (output, braceOpen);
-    jam::Format::appendHex (output, static_cast<std::uint64_t> (codepoint));
-    jam::Format::appendByte (output, braceClose);
+    jam::String::appendByte (output, escapeCharacter);
+    jam::String::appendByte (output, codepointEscapeMarker);
+    jam::String::appendByte (output, braceOpen);
+    jam::Codec::Hex::appendEncoded (output, static_cast<std::uint64_t> (codepoint));
+    jam::String::appendByte (output, braceClose);
 }
 
 static jam::Array<char32_t> getCodepoints (std::string_view sequence)
 {
     jam::Array<char32_t> codepoints;
-    codepoints.resize (static_cast<int> (jam::Utf8::getCodepointCount (sequence)));
-    jam::Utf8::setCodepoints (sequence, juce::Span<char32_t> { codepoints.data(), static_cast<size_t> (codepoints.size()) });
+    codepoints.resize (static_cast<int> (jam::Codec::Utf8::getCodepointCount (sequence)));
+    jam::Codec::Utf8::setDecoded (sequence, juce::Span<char32_t> { codepoints.data(), static_cast<size_t> (codepoints.size()) });
     return codepoints;
 }
 
-static std::pair<size_t, size_t> appendAsciiSpecial (std::string& output, unsigned char byte, NonPrintable::Notation notation, size_t column)
+static std::pair<size_t, size_t> appendAsciiSpecial (jam::String& output, unsigned char byte, NonPrintable::Notation notation, size_t column)
 {
     if (byte == tabByte)
     {
         const size_t tabWidth { tabStopWidth - column % tabStopWidth };
-        jam::Format::appendBytes (output, tabFills.at (tabWidth - singleColumn));
+        jam::String::appendBytes (output, tabFills.at (tabWidth - singleColumn));
         return { singleByteLength, column + tabWidth };
     }
 
     if (byte == spaceByte)
     {
-        jam::Format::appendBytes (output, text::Formats::spaceNotation);
+        jam::String::appendBytes (output, text::Formats::spaceNotation);
         return { singleByteLength, column + singleColumn };
     }
 
@@ -146,17 +146,17 @@ static size_t getRunEnd (std::string_view bytes, size_t position)
     return findClassPosition (bytes, position, asciiLowMasks, asciiHighMasks);
 }
 
-static size_t appendVisibleCodepoints (std::string& output, std::string_view sequence, size_t column)
+static size_t appendVisibleCodepoints (jam::String& output, std::string_view sequence, size_t column)
 {
     const auto codepoints (getCodepoints (sequence));
 
     for (const auto codepoint : codepoints)
         appendCodepointEscape (output, codepoint);
 
-    return column + jam::Utf8::getCodepointCount (sequence);
+    return column + jam::Codec::Utf8::getCodepointCount (sequence);
 }
 
-static size_t appendVisibleByte (std::string& output, unsigned char byte, size_t column)
+static size_t appendVisibleByte (jam::String& output, unsigned char byte, size_t column)
 {
     NonPrintable::appendByteEscape (output, byte);
     return column + byteEscapeColumns;
@@ -170,12 +170,12 @@ static bool isSanitizedCodepoint (char32_t codepoint)
     return false;
 }
 
-static void appendReplacement (std::string& output)
+static void appendReplacement (jam::String& output)
 {
-    jam::Format::appendUtf8 (output, static_cast<juce::juce_wchar> (replacementCodepoint));
+    jam::Codec::Utf8::appendEncoded (output, static_cast<juce::juce_wchar> (replacementCodepoint));
 }
 
-static size_t appendSanitizedCodepoints (std::string& output, std::string_view sequence, size_t column)
+static size_t appendSanitizedCodepoints (jam::String& output, std::string_view sequence, size_t column)
 {
     const auto codepoints (getCodepoints (sequence));
 
@@ -184,24 +184,24 @@ static size_t appendSanitizedCodepoints (std::string& output, std::string_view s
         if (isSanitizedCodepoint (codepoint))
             appendReplacement (output);
         else
-            jam::Format::appendUtf8 (output, static_cast<juce::juce_wchar> (codepoint));
+            jam::Codec::Utf8::appendEncoded (output, static_cast<juce::juce_wchar> (codepoint));
     }
 
     return column;
 }
 
-static size_t appendSanitizedByte (std::string& output, unsigned char byte, size_t column)
+static size_t appendSanitizedByte (jam::String& output, unsigned char byte, size_t column)
 {
     if (isSanitizedCodepoint (static_cast<char32_t> (byte)))
         appendReplacement (output);
     else
-        jam::Format::appendByte (output, static_cast<char> (byte));
+        jam::String::appendByte (output, static_cast<char> (byte));
 
     return column;
 }
 
 template <typename ValidWriter, typename InvalidWriter>
-static size_t appendHighRun (std::string& output,
+static size_t appendHighRun (jam::String& output,
                              std::string_view run,
                              size_t column,
                              const ValidWriter& writeValid,
@@ -212,7 +212,7 @@ static size_t appendHighRun (std::string& output,
 
     while (not rest.empty())
     {
-        const auto prefix { jam::Utf8::getValidPrefix (rest) };
+        const auto prefix { jam::Codec::Utf8::getValidPrefix (rest) };
 
         if (prefix.empty())
         {
@@ -229,14 +229,14 @@ static size_t appendHighRun (std::string& output,
     return nextColumn;
 }
 
-static std::pair<size_t, size_t> appendHighSpecial (std::string& output, std::string_view bytes, size_t position, size_t column)
+static std::pair<size_t, size_t> appendHighSpecial (jam::String& output, std::string_view bytes, size_t position, size_t column)
 {
     const size_t runEnd { getRunEnd (bytes, position) };
     const auto run { bytes.substr (position, runEnd - position) };
     return { run.size(), appendHighRun (output, run, column, appendVisibleCodepoints, appendVisibleByte) };
 }
 
-static std::pair<size_t, size_t> appendSpecial (std::string& output, std::string_view bytes, size_t position, NonPrintable::Notation notation, size_t column)
+static std::pair<size_t, size_t> appendSpecial (jam::String& output, std::string_view bytes, size_t position, NonPrintable::Notation notation, size_t column)
 {
     const auto byte { static_cast<unsigned char> (bytes.at (position)) };
 
@@ -254,9 +254,9 @@ std::optional<NonPrintable::Notation> NonPrintable::getNotation (std::string_vie
     return std::nullopt;
 }
 
-std::string NonPrintable::getVisible (std::string_view bytes, Notation notation)
+jam::String NonPrintable::getVisible (std::string_view bytes, Notation notation)
 {
-    std::string output;
+    jam::String output;
     size_t cursor { 0 };
     size_t column { 0 };
 
@@ -264,7 +264,7 @@ std::string NonPrintable::getVisible (std::string_view bytes, Notation notation)
     {
         const size_t specialPosition { getSpecialPosition (bytes, cursor) };
         const size_t plainLength { specialPosition - cursor };
-        jam::Format::appendBytes (output, bytes.substr (cursor, plainLength));
+        jam::String::appendBytes (output, bytes.substr (cursor, plainLength));
         const size_t columnAfterPlain { column + plainLength };
         const auto [specialLength, specialColumn] { specialPosition < bytes.size()
                                                         ? appendSpecial (output, bytes, specialPosition, notation, columnAfterPlain)
@@ -290,7 +290,7 @@ static bool isUnsafeAscii (std::string_view bytes, size_t position)
     return byte < asciiControlLimit and byte != tabByte and byte != lineFeedByte and byte != formFeedByte;
 }
 
-static size_t appendSanitized (std::string& output, std::string_view bytes, size_t position)
+static size_t appendSanitized (jam::String& output, std::string_view bytes, size_t position)
 {
     const auto byte { static_cast<unsigned char> (bytes.at (position)) };
 
@@ -299,7 +299,7 @@ static size_t appendSanitized (std::string& output, std::string_view bytes, size
         if (isUnsafeAscii (bytes, position))
             appendReplacement (output);
         else
-            jam::Format::appendByte (output, bytes.at (position));
+            jam::String::appendByte (output, bytes.at (position));
 
         return position + singleByteLength;
     }
@@ -310,15 +310,15 @@ static size_t appendSanitized (std::string& output, std::string_view bytes, size
     return runEnd;
 }
 
-std::string NonPrintable::getSanitized (std::string_view bytes)
+jam::String NonPrintable::getSanitized (std::string_view bytes)
 {
-    std::string output;
+    jam::String output;
     size_t cursor { 0 };
 
     while (cursor < bytes.size())
     {
         const size_t candidate { findClassPosition (bytes, cursor, sanitizeLowMasks, sanitizeHighMasks) };
-        jam::Format::appendBytes (output, bytes.substr (cursor, candidate - cursor));
+        jam::String::appendBytes (output, bytes.substr (cursor, candidate - cursor));
         cursor = candidate;
 
         if (cursor < bytes.size())
@@ -328,23 +328,23 @@ std::string NonPrintable::getSanitized (std::string_view bytes)
     return output;
 }
 
-static size_t appendToken (std::string& output, std::string_view bytes, const jam::Document::Token& token)
+static size_t appendToken (jam::String& output, std::string_view bytes, const jam::Document::Token& token)
 {
     if (token.type == map::AnsiTokenType::unterminated)
     {
-        jam::Format::appendBytes (output, bytes.substr (token.offset()));
+        jam::String::appendBytes (output, bytes.substr (token.offset()));
         return bytes.size();
     }
 
     if (token.type == map::AnsiTokenType::text or token.type == map::AnsiTokenType::control)
-        jam::Format::appendBytes (output, bytes.substr (token.offset(), token.length()));
+        jam::String::appendBytes (output, bytes.substr (token.offset(), token.length()));
 
     return token.span.getEnd();
 }
 
-std::string NonPrintable::getWithoutSequences (std::string_view bytes)
+jam::String NonPrintable::getWithoutSequences (std::string_view bytes)
 {
-    std::string output;
+    jam::String output;
     size_t offset { 0 };
 
     while (offset < bytes.size())
@@ -353,17 +353,17 @@ std::string NonPrintable::getWithoutSequences (std::string_view bytes)
     return output;
 }
 
-static void appendSpaces (std::string& output, size_t count)
+static void appendSpaces (jam::String& output, size_t count)
 {
     size_t remaining { count };
 
     while (remaining > Id::spaceChunk.size())
     {
-        jam::Format::appendBytes (output, Id::spaceChunk);
+        jam::String::appendBytes (output, Id::spaceChunk);
         remaining -= Id::spaceChunk.size();
     }
 
-    jam::Format::appendBytes (output, Id::spaceChunk.substr (0, remaining));
+    jam::String::appendBytes (output, Id::spaceChunk.substr (0, remaining));
 }
 
 static size_t getTabOrNewlinePosition (std::string_view bytes, size_t cursor)
@@ -371,11 +371,11 @@ static size_t getTabOrNewlinePosition (std::string_view bytes, size_t cursor)
     return findClassPosition (bytes, cursor, tabOrNewlineLowMasks, tabOrNewlineHighMasks);
 }
 
-static size_t appendStop (std::string& output, char stopByte, size_t column, size_t tabWidth)
+static size_t appendStop (jam::String& output, char stopByte, size_t column, size_t tabWidth)
 {
     if (stopByte == newlineChar)
     {
-        jam::Format::appendByte (output, newlineChar);
+        jam::String::appendByte (output, newlineChar);
         return 0;
     }
 
@@ -384,10 +384,10 @@ static size_t appendStop (std::string& output, char stopByte, size_t column, siz
     return column + spaceCount;
 }
 
-std::string NonPrintable::getExpanded (std::string_view bytes, size_t tabWidth)
+jam::String NonPrintable::getExpanded (std::string_view bytes, size_t tabWidth)
 {
     jassert (tabWidth > 0);
-    std::string output;
+    jam::String output;
     size_t cursor { 0 };
     size_t column { 0 };
 
@@ -395,8 +395,8 @@ std::string NonPrintable::getExpanded (std::string_view bytes, size_t tabWidth)
     {
         const size_t stop { getTabOrNewlinePosition (bytes, cursor) };
         const auto run { bytes.substr (cursor, stop - cursor) };
-        jam::Format::appendBytes (output, run);
-        column += jam::Utf8::getCodepointCount (run);
+        jam::String::appendBytes (output, run);
+        column += jam::Codec::Utf8::getCodepointCount (run);
 
         if (stop < bytes.size())
             column = appendStop (output, bytes.at (stop), column, tabWidth);
@@ -444,9 +444,9 @@ jam::Array<int> NonPrintable::getSqueezedLines (std::string_view bytes, int limi
     return lineNumbers;
 }
 
-std::string NonPrintable::getLinesText (std::string_view bytes, const jam::Array<int>& lineNumbers)
+jam::String NonPrintable::getLinesText (std::string_view bytes, const jam::Array<int>& lineNumbers)
 {
-    std::string text;
+    jam::String text;
     size_t lineStart { 0 };
     int lineNumber { firstLineNumber };
     int index { 0 };
@@ -458,7 +458,7 @@ std::string NonPrintable::getLinesText (std::string_view bytes, const jam::Array
 
         if (lineNumbers.at (index) == lineNumber)
         {
-            jam::Format::appendBytes (text, bytes.substr (lineStart, nextStart - lineStart));
+            jam::String::appendBytes (text, bytes.substr (lineStart, nextStart - lineStart));
             ++index;
         }
 
@@ -474,20 +474,20 @@ bool NonPrintable::isUtf16 (std::string_view bytes)
     return bytes.size() >= sizeof (juce::CharPointer_UTF16::CharType) and (juce::CharPointer_UTF16::isByteOrderMarkLittleEndian (bytes.data()) or juce::CharPointer_UTF16::isByteOrderMarkBigEndian (bytes.data()));
 }
 
-std::string NonPrintable::getDecoded (std::string_view bytes)
+jam::String NonPrintable::getDecoded (std::string_view bytes)
 {
     jassert (isUtf16 (bytes));
     const juce::String decoded { juce::String::createStringFromData (bytes.data(), static_cast<int> (bytes.size())) };
-    return std::string { jam::Strings::getView (decoded) };
+    return jam::String { decoded };
 }
 
-void NonPrintable::appendByteEscape (std::string& output, unsigned char byte)
+void NonPrintable::appendByteEscape (jam::String& output, unsigned char byte)
 {
-    jam::Format::appendByte (output, escapeCharacter);
-    jam::Format::appendByte (output, byteEscapeMarker);
+    jam::String::appendByte (output, escapeCharacter);
+    jam::String::appendByte (output, byteEscapeMarker);
 
     if (byte < hexRadix)
-        jam::Format::appendByte (output, zeroChar);
+        jam::String::appendByte (output, zeroChar);
 
-    jam::Format::appendHex (output, byte);
+    jam::Codec::Hex::appendEncoded (output, byte);
 }

@@ -43,12 +43,12 @@ static Stdio::Documents getHelpDocuments (std::string_view frameFileName, std::s
     return documents;
 }
 
-static void appendBanner (std::string& output)
+static void appendBanner (jam::String& output)
 {
     for (const auto text : map::banner)
     {
-        jam::Format::appendBytes (output, text);
-        jam::Format::appendUtf8 (output, Chars::newline);
+        jam::String::appendBytes (output, text);
+        jam::Codec::Utf8::appendEncoded (output, Chars::newline);
     }
 }
 
@@ -57,10 +57,9 @@ static Stdio::Output getBannerAndHelp()
     if (Stdio::isTerminalOutput())
     {
         auto documents (getScreenErase());
-        std::string banner;
+        jam::String banner;
         appendBanner (banner);
-        jam::Format::appendUtf8 (banner, Chars::newline);
-        documents.add (TextDocument::fromText (std::move (banner), {}));
+        jam::Codec::Utf8::appendEncoded (banner, Chars::newline);
         documents.add (TextDocument::fromView (getResource (files::sawHelp), {}));
         return Stdio::getOutput (Stdio::exitSuccess, std::move (documents));
     }

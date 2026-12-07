@@ -65,7 +65,7 @@ public:
      *
      *  @return The output text.
      */
-    std::string removeOutput();
+    jam::String removeOutput();
 
     /** @brief Returns the end of the last printed line, with its context lines.
      *
@@ -147,7 +147,7 @@ private:
     bool isShowingHash;
 
     /** @brief The formatted output, moved out by removeOutput. */
-    std::string output;
+    jam::String output;
 
     /** @brief Byte offset just after the last printed line. Lines before it are never printed again. */
     size_t printedUpTo { 0 };

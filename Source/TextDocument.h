@@ -75,7 +75,7 @@ public:
      *
      *  @return Newly constructed document.
      */
-    static std::unique_ptr<TextDocument> fromText (std::string&& text, std::string_view displayPath);
+    static std::unique_ptr<TextDocument> fromText (jam::String&& text, std::string_view displayPath);
 
     /** @brief Creates a document that views bytes owned elsewhere.
      *
@@ -297,29 +297,11 @@ public:
      *
      *  @return The first lineHashLength lowercase hex characters of the SHA-256 digest.
      */
-    static juce::String getLineHash (std::string_view line);
+    static jam::String getLineHash (std::string_view line);
 
-    /** @brief Computes the full SHA-256 hex digest of bytes.
-     *
-     *  @param bytes The bytes to hash.
-     *
-     *  @return Lowercase hex SHA-256 digest of bytes.
-     */
-    static juce::String getContentHash (std::string_view bytes);
+    static jam::String getContentHash (std::string_view bytes);
 
-    /** @brief Appends the line number and the hash that prefix one output line.
-     *
-     *  The line number and the separator are appended when the line number or the hash is shown. The hash
-     *  and a pipe follow when the hash is shown. The caller appends the text and the newline.
-     *
-     *  @param output              The text that receives the prefix.
-     *  @param lineNumber          The one-based line number. It is written when the number or the hash is shown.
-     *  @param line                The line bytes, without the line ending. They are hashed only when the hash is shown.
-     *  @param separator           The character written after the line number when the number or the hash is shown.
-     *  @param isShowingLineNumber True to show the line number.
-     *  @param isShowingHash       True to show the hash of the line.
-     */
-    static void appendLinePrefix (std::string& output,
+    static void appendLinePrefix (jam::String& output,
                                   int lineNumber,
                                   std::string_view line,
                                   char separator,
@@ -394,13 +376,9 @@ public:
      *
      *  @return First @ref lineHashLength lowercase hex characters of the line's SHA-256 digest.
      */
-    juce::String getLineHash (int lineNumber) const;
+    jam::String getLineHash (int lineNumber) const;
 
-    /** @brief Computes the full SHA-256 hex digest of the raw document bytes.
-     *
-     *  @return Lowercase hex SHA-256 digest covering the whole buffer.
-     */
-    juce::String getContentHash() const;
+    jam::String getContentHash() const;
 
 protected:
     /** @brief Returns the vocabulary of plain text, the only vocabulary of a document.

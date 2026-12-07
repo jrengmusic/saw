@@ -27,7 +27,7 @@ public:
              std::unique_ptr<jam::RegExpProgram> newProgram,
              size_t newLiteralSize,
              std::unique_ptr<jam::LiteralSet> newLiteralSet,
-             std::string newPatternText,
+             jam::String newPatternText,
              bool newIsCandidateMatch,
              bool newIsExactLine,
              bool newIsWord);
@@ -137,7 +137,7 @@ private:
     std::unique_ptr<jam::LiteralSet> literalSet;
 
     /** @brief The pattern texts joined with a pipe, kept for the step limit diagnostic. */
-    std::string patternText;
+    jam::String patternText;
 
     /** @brief True when a candidate line from findCandidate is a match with no second test. */
     bool isCandidateMatch { false };

@@ -100,7 +100,7 @@ private:
      *  @param line       The line bytes, without the line ending.
      *  @param ending    The line ending of the line, as TextDocument::getLineEnding gives it.
      */
-    void appendFormattedLine (std::string& output, int lineNumber, std::string_view line, std::string_view ending) const;
+    void appendFormattedLine (jam::String& output, int lineNumber, std::string_view line, std::string_view ending) const;
 
     /** @brief Stages the mutation of one file as one edit of the transaction.
      *
@@ -144,7 +144,7 @@ private:
     std::string_view rangeText;
 
     /** @brief Name of the mutation option that is active, or an empty identifier when the command reads. */
-    juce::Identifier activeMutation;
+    jam::Identifier activeMutation;
 
     /** @brief The hash that the first line must have, when --verify-hash is given. */
     std::optional<std::string_view> expectedHash;

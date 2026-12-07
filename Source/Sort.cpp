@@ -130,7 +130,7 @@ static void appendEachLine (Stdio::Documents& documents, const jam::Array<std::s
     }
 }
 
-static std::string getCountPrefix (size_t count)
+static jam::String getCountPrefix (size_t count)
 {
     static constexpr int countWidth { 7 };
     static constexpr size_t maxCountDigits { 24 };
@@ -138,11 +138,14 @@ static std::string getCountPrefix (size_t count)
     std::array<char, maxCountDigits> digits {};
     [[maybe_unused]] const auto [end, error] { std::to_chars (digits.data(), std::next (digits.data(), static_cast<std::ptrdiff_t> (digits.size())), count) };
     const std::string_view digitView { digits.data(), static_cast<size_t> (end - digits.data()) };
-    std::string prefix;
+    jam::String prefix;
+    const int padding { std::max (countWidth - static_cast<int> (digitView.size()), 0) };
 
-    prefix.append (static_cast<size_t> (std::max (countWidth - static_cast<int> (digitView.size()), 0)), static_cast<char> (Chars::space));
-    jam::Format::appendBytes (prefix, digitView);
-    jam::Format::appendUtf8 (prefix, Chars::space);
+    for (int spaceIndex { 0 }; spaceIndex < padding; ++spaceIndex)
+        jam::String::appendByte (prefix, static_cast<char> (Chars::space));
+
+    jam::String::appendBytes (prefix, digitView);
+    jam::Codec::Utf8::appendEncoded (prefix, Chars::space);
     return prefix;
 }
 

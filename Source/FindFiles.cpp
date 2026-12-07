@@ -504,12 +504,12 @@ static void sortEntries (jam::Array<Paths::Entry>& entries, SortKey sortKey, boo
         std::reverse (entries.begin(), entries.end());
 }
 
-static void appendInteger (std::string& text, juce::int64 value, int radix)
+static void appendInteger (jam::String& text, juce::int64 value, int radix)
 {
     std::array<char, maxIntegerDigits> digits {};
     [[maybe_unused]] const auto [end, error] { std::to_chars (digits.data(), std::next (digits.data(), static_cast<std::ptrdiff_t> (digits.size())), value, radix) };
 
-    jam::Format::appendBytes (text, std::string_view { digits.data(), static_cast<size_t> (end - digits.data()) });
+    jam::String::appendBytes (text, std::string_view { digits.data(), static_cast<size_t> (end - digits.data()) });
 }
 
 static std::string_view getEntryTypeName (Paths::EntryType entryType)
@@ -524,31 +524,31 @@ static std::string_view getEntryTypeName (Paths::EntryType entryType)
     return {};
 }
 
-static void appendModeString (std::string& members, int permissions)
+static void appendModeString (jam::String& members, int permissions)
 {
     std::array<char, maxIntegerDigits> digits {};
     [[maybe_unused]] const auto [end, error] { std::to_chars (digits.data(), std::next (digits.data(), static_cast<std::ptrdiff_t> (digits.size())), permissions, octalRadix) };
     const int digitCount { static_cast<int> (end - digits.data()) };
 
     jam::JsonWriter::appendQuote (members, 1);
-    jam::Format::appendZeros (members, permissionDigits - digitCount);
-    jam::Format::appendBytes (members, std::string_view { digits.data(), static_cast<size_t> (digitCount) });
+    jam::String::appendZeros (members, permissionDigits - digitCount);
+    jam::String::appendBytes (members, std::string_view { digits.data(), static_cast<size_t> (digitCount) });
     jam::JsonWriter::appendQuote (members, 1);
 }
 
-static std::string getLinkTarget (const Paths::Entry& entry, Paths::EntryType entryType)
+static jam::String getLinkTarget (const Paths::Entry& entry, Paths::EntryType entryType)
 {
     if (entryType == Paths::EntryType::symlink)
     {
         std::error_code targetError;
         const auto target { std::filesystem::read_symlink (std::filesystem::u8path (jam::Strings::getView (Paths::getFile (entry).getFullPathName())), targetError) };
-        return target.u8string();
+        return jam::String { std::string_view { target.u8string() } };
     }
 
     return {};
 }
 
-static void appendEntryMembers (std::string& members, const Paths::Entry& entry, const Paths::ListedEntry& listedEntry)
+static void appendEntryMembers (jam::String& members, const Paths::Entry& entry, const Paths::ListedEntry& listedEntry)
 {
     const auto& [start, length, entryType, metadata] { listedEntry };
     const auto& [size, modifiedMilliseconds, permissions] { metadata };
@@ -567,24 +567,24 @@ static void appendEntryMembers (std::string& members, const Paths::Entry& entry,
     jam::JsonWriter::appendString (members, getLinkTarget (entry, entryType), juce::JSON::Encoding::utf8);
 }
 
-static void appendEntries (std::string& output, const jam::Array<Paths::Entry>& entries, bool isJson)
+static void appendEntries (jam::String& output, const jam::Array<Paths::Entry>& entries, bool isJson)
 {
     for (const auto& entry : entries)
     {
         if (isJson)
         {
             const auto listedEntry { getVerifiedListedEntry (entry) };
-            jam::JsonWriter::appendObject (output, [&entry, &listedEntry] (std::string& members)
+            jam::JsonWriter::appendObject (output, [&entry, &listedEntry] (jam::String& members)
             {
                 appendEntryMembers (members, entry, listedEntry);
             });
         }
         else
         {
-            jam::Format::appendBytes (output, Paths::getDisplayPath (entry));
+            jam::String::appendBytes (output, Paths::getDisplayPath (entry));
         }
 
-        jam::Format::appendUtf8 (output, Chars::newline);
+        jam::Codec::Utf8::appendEncoded (output, Chars::newline);
     }
 }
 
@@ -622,7 +622,7 @@ Stdio::Output FindFiles::run (const Arguments& arguments)
     if (matchResult.failed())
         return Stdio::getFailure (matchResult);
     sortEntries (selected, sortKey, arguments.contains (Id::reverseOption));
-    std::string output;
+    jam::String output;
 
     if (not arguments.contains (Id::quietOption))
         appendEntries (output, selected, arguments.contains (Id::jsonOption));

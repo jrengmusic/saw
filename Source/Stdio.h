@@ -54,7 +54,7 @@ struct Stdio
      *
      *  @return One document holding the text, or no document.
      */
-    static Documents getDocuments (std::string&& text);
+    static Documents getDocuments (jam::String&& text);
 
     /** @brief Wraps a MemoryBlock in one document, or returns no document when the block is empty.
      *
@@ -89,7 +89,7 @@ struct Stdio
      *
      *  @return The version line.
      */
-    static std::string getVersionLine();
+    static jam::String getVersionLine();
 
     /** @brief Checks whether the input of a command is an interactive terminal.
      *
@@ -109,31 +109,22 @@ struct Stdio
      *  @return The program name, the diagnostic separator, the message, and one newline.
      */
     template <typename... Pieces>
-    static std::string getDiagnostic (const Pieces&... pieces)
+    static jam::String getDiagnostic (const Pieces&... pieces)
     {
-        std::string diagnostic;
+        jam::String diagnostic;
         appendPiece (diagnostic, ProjectInfo::projectName);
-        appendPiece (diagnostic, jam::Strings::getView (Id::diagnosticSeparator));
+        appendPiece (diagnostic, Id::diagnosticSeparator);
         (appendPiece (diagnostic, pieces), ...);
-        jam::Format::appendUtf8 (diagnostic, Chars::newline);
+        jam::Codec::Utf8::appendEncoded (diagnostic, Chars::newline);
         return diagnostic;
     }
 
-    /** @brief Builds a failed result whose message holds the pieces, in order.
-     *
-     *  The message has no program name and no newline. See getDiagnostic for the diagnostic line.
-     *
-     *  @tparam Pieces The types of the pieces.
-     *  @param pieces  The pieces of the message.
-     *
-     *  @return A failed juce::Result with the message.
-     */
     template <typename... Pieces>
     static juce::Result fail (const Pieces&... pieces)
     {
-        juce::String message;
+        jam::String message;
         (appendPiece (message, pieces), ...);
-        return juce::Result::fail (message);
+        return juce::Result::fail (message.toJuceString());
     }
 
     /** @brief Builds the output of a failed command.
@@ -196,7 +187,7 @@ struct Stdio
     {
         const auto& message { failure.getErrorMessage() };
         function (std::string_view { ProjectInfo::projectName });
-        function (jam::Strings::getView (Id::diagnosticSeparator));
+        function (std::string_view { Id::diagnosticSeparator });
         function (jam::Strings::getView (message));
         function (newline);
     }
@@ -207,54 +198,11 @@ private:
      *  @param message The line that receives the piece.
      *  @param piece   The piece to append.
      */
-    static void appendPiece (std::string& message, std::string_view piece);
+    static void appendPiece (jam::String& message, std::string_view piece);
 
-    /** @brief Appends one integer piece to a summary line, as decimal digits.
-     *
-     *  @param message The line that receives the piece.
-     *  @param piece   The integer to append.
-     */
-    static void appendPiece (std::string& message, int piece);
+    static void appendPiece (jam::String& message, int piece);
 
-    /** @brief Appends one character piece to a summary line, as UTF-8 bytes.
-     *
-     *  @param message The line that receives the piece.
-     *  @param piece   The character to append.
-     */
-    static void appendPiece (std::string& message, juce::juce_wchar piece);
+    static void appendPiece (jam::String& message, juce::juce_wchar piece);
 
-    /** @brief Appends the message of a result to a summary line, as UTF-8 bytes.
-     *
-     *  @param message The line that receives the message.
-     *  @param piece   The result whose error message is appended.
-     */
-    static void appendPiece (std::string& message, const juce::Result& piece);
-
-    /** @brief Appends one piece to the message of a juce::Result.
-     *
-     *  @param message The message that receives the piece.
-     *  @param piece   The piece to append. An empty piece appends nothing.
-     */
-    static void appendPiece (juce::String& message, std::string_view piece);
-
-    /** @brief Appends one integer piece to the message of a juce::Result, as decimal digits.
-     *
-     *  @param message The message that receives the piece.
-     *  @param piece   The integer to append.
-     */
-    static void appendPiece (juce::String& message, int piece);
-
-    /** @brief Appends one character piece to the message of a juce::Result.
-     *
-     *  @param message The message that receives the piece.
-     *  @param piece   The character to append.
-     */
-    static void appendPiece (juce::String& message, juce::juce_wchar piece);
-
-    /** @brief Appends the message of a result to the message of another result.
-     *
-     *  @param message The message that receives the piece.
-     *  @param piece   The result whose error message is appended.
-     */
-    static void appendPiece (juce::String& message, const juce::Result& piece);
+    static void appendPiece (jam::String& message, const juce::Result& piece);
 };

@@ -18,11 +18,11 @@ static constexpr int firstColumn { 1 };
 static constexpr int streamLineCount { 1 };
 static constexpr size_t numPairValues { 2 };
 
-static std::string getLine (std::string_view line)
+static jam::String getLine (std::string_view line)
 {
-    std::string text;
-    jam::Format::appendBytes (text, line);
-    jam::Format::appendUtf8 (text, Chars::newline);
+    jam::String text;
+    jam::String::appendBytes (text, line);
+    jam::Codec::Utf8::appendEncoded (text, Chars::newline);
     return text;
 }
 
@@ -82,7 +82,7 @@ static std::optional<juce::File> getModuleCandidate (const juce::File& directory
 {
     const auto candidate { directory.getChildFile (relative + suffix) };
     const auto folderCandidate { directory.getChildFile (relative).getChildFile (name + suffix) };
-    const auto packageCandidate { directory.getChildFile (relative).getChildFile (jam::Strings::fromView (Id::jsonPackageFolder)).getChildFile (jam::Strings::fromView (Id::jsonPackageMain) + suffix) };
+    const auto packageCandidate { directory.getChildFile (relative).getChildFile (jam::String { Id::jsonPackageFolder }.toJuceString()).getChildFile (jam::String { Id::jsonPackageMain }.toJuceString() + suffix) };
 
     if (candidate.existsAsFile())
         return candidate;
@@ -98,16 +98,16 @@ static std::optional<juce::File> getModuleCandidate (const juce::File& directory
 
 static std::optional<juce::File> getModuleFile (const JsonOptions& options, std::string_view relativePath, std::string_view extension, const juce::Array<juce::File>& searchDirectories)
 {
-    const auto relative { jam::Strings::fromView (relativePath) };
-    const auto suffix { jam::Strings::fromView (extension) };
+    const auto relative { jam::String { relativePath }.toJuceString() };
+    const auto suffix { jam::String { extension }.toJuceString() };
     const size_t separator { relativePath.rfind (static_cast<char> (Chars::slash)) };
-    const auto name { jam::Strings::fromView (separator == std::string_view::npos ? relativePath : relativePath.substr (separator + 1)) };
+    const auto name { jam::String { separator == std::string_view::npos ? relativePath : relativePath.substr (separator + 1) }.toJuceString() };
 
     for (const auto& directory : searchDirectories)
         if (const auto file { getModuleCandidate (directory, relative, name, suffix) }; file.has_value()) return file;
 
     for (const auto directoryPath : options.libraryPaths)
-        if (const auto file { getModuleCandidate (juce::File::getCurrentWorkingDirectory().getChildFile (jam::Strings::fromView (directoryPath)), relative, name, suffix) }; file.has_value()) return file;
+        if (const auto file { getModuleCandidate (juce::File::getCurrentWorkingDirectory().getChildFile (jam::String { directoryPath }.toJuceString()), relative, name, suffix) }; file.has_value()) return file;
 
     return std::nullopt;
 }
@@ -162,14 +162,14 @@ static std::unique_ptr<jam::JsonDocument> getEmptyDocument()
 
 static void addRawText (jam::JsonDocument& document, std::string_view bytes)
 {
-    if (jam::Utf8::isValid (bytes))
+    if (jam::Codec::Utf8::isValid (bytes))
     {
         document.addValue (*document.getRoot(), bytes);
     }
     else
     {
-        std::string text;
-        jam::Format::appendValidUtf8 (text, bytes);
+        jam::String text;
+        jam::Codec::Utf8::appendValid (text, bytes);
         document.addValue (*document.getRoot(), std::string_view { text });
     }
 }
@@ -223,7 +223,7 @@ static std::optional<juce::Result> getRecordFailure (const jam::JsonDocument& do
     if (tokens.size() == 1
         and not jam::JsonDocument::isContainer (tokens.at (0))
         and tokens.at (0).type != map::JsonTokenType::string
-        and not jam::Format::trim (record.substr (record.size() - 1)).empty())
+        and jam::String { record.substr (record.size() - 1) }.trim().isNotEmpty())
         return Stdio::fail (text::Diagnostics::jsonRecordTruncated, line);
 
     return std::nullopt;
@@ -247,7 +247,7 @@ static void addRecordDocuments (std::string_view bytes, std::string_view name, j
     const size_t firstSeparator { jam::simd::findByte (bytes.data(), bytes.size(), 0, recordSeparator) };
     const auto outside { bytes.substr (0, firstSeparator) };
 
-    if (not jam::Format::trim (outside).empty())
+    if (jam::String { outside }.trim().isNotEmpty())
         failures.add (Stdio::fail (text::Diagnostics::jsonRecordOutside, firstLine));
 
     size_t lineStart { 0 };
@@ -272,10 +272,10 @@ static void addRecordDocuments (std::string_view bytes, std::string_view name, j
     }
 }
 
-static juce::Result addStreamDocument (const JsonOptions& options, std::string& tail, bool isFinal, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::JsonDocument*>& pendingErrors)
+static juce::Result addStreamDocument (const JsonOptions& options, jam::String& tail, bool isFinal, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::JsonDocument*>& pendingErrors)
 {
     auto document { jam::JsonDocument::readValues (std::move (tail), isFinal, firstLine, firstColumn, options.isStream and not options.isSlurp) };
-    tail.assign (document->getSource().substr (document->getConsumedLength()));
+    tail = jam::String { document->getSource().substr (document->getConsumedLength()) };
     const auto status { document->getValueResult() };
     addDocumentValues (values, names, *document, std::string_view {});
 
@@ -288,12 +288,12 @@ static juce::Result addStreamDocument (const JsonOptions& options, std::string& 
 
 static std::pair<juce::Result, int> readStreamSource (const JsonOptions& options, const Input::Source& source, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::JsonDocument*>& pendingErrors)
 {
-    std::string tail;
+    jam::String tail;
     auto [chunkStatus, chunk] { Input::create (source, streamLineCount) };
 
     while (chunkStatus.wasOk() and not chunk->getBytes().empty())
     {
-        jam::Format::appendBytes (tail, chunk->getBytes());
+        jam::String::appendBytes (tail, chunk->getBytes());
         const auto status { addStreamDocument (options, tail, false, documents, values, names, pendingErrors) };
 
         if (status.failed())
@@ -355,10 +355,10 @@ static std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Docume
 
     if (options.isRawInput)
     {
-        std::string text;
+        jam::String text;
 
         for (const auto& [valueDocument, valueContainer, value] : values)
-            jam::Format::appendBytes (text, valueDocument->getString (*value));
+            jam::String::appendBytes (text, valueDocument->getString (*value));
 
         const auto [list, token] { slurp.addValue (root, std::string_view { text }) };
         return { &slurp, list, token };
@@ -656,14 +656,14 @@ static void appendResult (juce::OutputStream& output, const JsonOptions& options
         output.writeByte (recordSeparator);
 
     if (options.isRawOutput and value.type == map::JsonTokenType::string)
-        jam::Format::appendBytes (output, jam::JsonDocument::getDocument (valueContainer, documents).getString (value));
+        jam::String::appendBytes (output, jam::JsonDocument::getDocument (valueContainer, documents).getString (value));
     else
         writer.appendValue (output, documents, valueContainer, value);
 
     if (options.isRawOutput0)
         output.writeByte (nullByte);
     else if (not options.isJoinOutput)
-        jam::Format::appendUtf8 (output, Chars::newline);
+        jam::Codec::Utf8::appendEncoded (output, Chars::newline);
 }
 
 static juce::Result getRuntimeFailure (const juce::Result& failure, std::string_view location)
@@ -682,13 +682,13 @@ static std::string_view getLocation (std::optional<std::string_view> fileName)
     return text::Diagnostics::failJsonStandardInputName;
 }
 
-static std::string getValueLocation (jam::JsonDocument& document, const jam::Document::Token& value, std::optional<std::string_view> fileName)
+static jam::String getValueLocation (jam::JsonDocument& document, const jam::Document::Token& value, std::optional<std::string_view> fileName)
 {
     const auto offset { value.offset() };
-    std::string location;
-    jam::Format::appendBytes (location, getLocation (fileName));
-    jam::Format::appendUtf8 (location, Chars::colon);
-    jam::Format::appendDecimal (location, static_cast<int> (document.getLineNumber (offset)));
+    jam::String location;
+    jam::String::appendBytes (location, getLocation (fileName));
+    jam::Codec::Utf8::appendEncoded (location, Chars::colon);
+    jam::String::appendDecimal (location, static_cast<int> (document.getLineNumber (offset)));
     return location;
 }
 
@@ -804,11 +804,11 @@ static jam::JsonDocument::FileName getFileNameFunction (const jam::Array<std::st
     };
 }
 
-static jam::JsonDocument::Message getMessageFunction (std::string& errorText)
+static jam::JsonDocument::Message getMessageFunction (jam::String& errorText)
 {
     return [&errorText] (std::string_view message)
     {
-        jam::Format::appendBytes (errorText, message);
+        jam::String::appendBytes (errorText, message);
     };
 }
 
@@ -851,7 +851,7 @@ static void addStreamErrorEvent (jam::Array<std::tuple<jam::JsonDocument*, jam::
         if (std::holds_alternative<int> (segment))
             eventDocument.addValue (pathArray, static_cast<double> (std::get<int> (segment)));
         else
-            eventDocument.addValue (pathArray, std::string_view { std::get<std::string> (segment) });
+            eventDocument.addValue (pathArray, std::string_view { std::get<jam::String> (segment) });
     }
 
     events.add ({ &eventDocument, errorList, errorValue });
@@ -943,7 +943,7 @@ static Stdio::Output runCompiled (const JsonOptions& options, const Input::Sourc
     jam::JsonDocument::Registry registry;
     juce::MemoryBlock output;
     juce::MemoryOutputStream buffer { output, false };
-    std::string errorText;
+    jam::String errorText;
     std::unique_ptr<jam::JsonDocument> run { getEmptyDocument() };
     std::optional<bool> isLastValueTruthy;
     std::optional<int> haltCode;
@@ -1037,7 +1037,7 @@ static std::string_view getLineAt (const jam::Array<std::string_view>& lines, in
 
 static bool isBlank (std::string_view line)
 {
-    return jam::Format::trim (line).empty();
+    return jam::String { line }.trim().isEmpty();
 }
 
 static bool isComment (std::string_view line)
@@ -1061,24 +1061,24 @@ static int getBlockEnd (const jam::Array<std::string_view>& lines, int from)
     return end;
 }
 
-static void appendLine (std::string& report, const juce::Result& message)
+static void appendLine (jam::String& report, const juce::Result& message)
 {
-    jam::Format::appendBytes (report, jam::Strings::getView (message.getErrorMessage()));
-    jam::Format::appendUtf8 (report, Chars::newline);
+    jam::String::appendBytes (report, jam::Strings::getView (message.getErrorMessage()));
+    jam::Codec::Utf8::appendEncoded (report, Chars::newline);
 }
 
-static void appendTestHeader (std::string& report, int testIndex, std::string_view program, int lineNumber)
+static void appendTestHeader (jam::String& report, int testIndex, std::string_view program, int lineNumber)
 {
-    jam::Format::appendBytes (report, text::Diagnostics::jsonTestHeader);
-    jam::Format::appendDecimal (report, testIndex);
-    jam::Format::appendBytes (report, text::Diagnostics::jsonTestProgramOpen);
-    jam::Format::appendBytes (report, program);
-    jam::Format::appendBytes (report, text::Diagnostics::jsonTestProgramClose);
-    jam::Format::appendDecimal (report, lineNumber);
-    jam::Format::appendUtf8 (report, Chars::newline);
+    jam::String::appendBytes (report, text::Diagnostics::jsonTestHeader);
+    jam::String::appendDecimal (report, testIndex);
+    jam::String::appendBytes (report, text::Diagnostics::jsonTestProgramOpen);
+    jam::String::appendBytes (report, program);
+    jam::String::appendBytes (report, text::Diagnostics::jsonTestProgramClose);
+    jam::String::appendDecimal (report, lineNumber);
+    jam::Codec::Utf8::appendEncoded (report, Chars::newline);
 }
 
-static void appendBlockHeader (std::string& report, int testIndex, const jam::Array<std::string_view>& lines, int index)
+static void appendBlockHeader (jam::String& report, int testIndex, const jam::Array<std::string_view>& lines, int index)
 {
     const int programIndex { isFailMarker (lines.at (index)) ? index + 1 : index };
     appendTestHeader (report, testIndex, getLineAt (lines, programIndex), programIndex + 1);
@@ -1089,7 +1089,7 @@ static bool isTestSelected (const JsonOptions& options, int testIndex)
     return testIndex > options.skipCount and testIndex - options.skipCount <= options.takeCount;
 }
 
-static std::pair<int, int> runFailCase (const JsonOptions& options, const jam::Array<std::string_view>& lines, int programIndex, std::string& report)
+static std::pair<int, int> runFailCase (const JsonOptions& options, const jam::Array<std::string_view>& lines, int programIndex, jam::String& report)
 {
     const auto program { getLineAt (lines, programIndex) };
     auto [compileResult, filter] (jam::JsonDocument::readFilter (program, jam::Strings {}, getModuleFileFunction (options)));
@@ -1103,7 +1103,7 @@ static std::pair<int, int> runFailCase (const JsonOptions& options, const jam::A
     return { 0, 0 };
 }
 
-static std::pair<int, int> addExpectedDocuments (const jam::Array<std::string_view>& lines, int programIndex, int end, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, std::string& report)
+static std::pair<int, int> addExpectedDocuments (const jam::Array<std::string_view>& lines, int programIndex, int end, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::String& report)
 {
     int messages { 0 };
     int malformed { 0 };
@@ -1128,7 +1128,7 @@ static std::pair<int, int> addExpectedDocuments (const jam::Array<std::string_vi
     return { messages, malformed };
 }
 
-static int compareExpected (const jam::JsonDocument::Documents& registryView, const jam::Document::Element& outputContainer, const jam::Document::Token& output, const jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, int expectedFirst, int outputIndex, std::string_view program, int programIndex, std::string& report)
+static int compareExpected (const jam::JsonDocument::Documents& registryView, const jam::Document::Element& outputContainer, const jam::Document::Token& output, const jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, int expectedFirst, int outputIndex, std::string_view program, int programIndex, jam::String& report)
 {
     const auto& expectedRoot { *documents.at (expectedFirst + outputIndex)->getRoot() };
     const auto& expectedToken { expectedRoot.get<jam::Document::Tokens> (Id::tokens)->at (0) };
@@ -1140,7 +1140,7 @@ static int compareExpected (const jam::JsonDocument::Documents& registryView, co
     return 1;
 }
 
-static jam::JsonDocument::Emit getExpectedEmit (const jam::JsonDocument::Documents& registryView, const jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, int expectedFirst, int expectedCount, std::string_view program, int programIndex, int& outputIndex, int& messages, std::string& report)
+static jam::JsonDocument::Emit getExpectedEmit (const jam::JsonDocument::Documents& registryView, const jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, int expectedFirst, int expectedCount, std::string_view program, int programIndex, int& outputIndex, int& messages, jam::String& report)
 {
     return [&registryView, &documents, expectedFirst, expectedCount, program, programIndex, &outputIndex, &messages, &report] (jam::Document::Element& valueContainer, const jam::Document::Token& value) -> bool
     {
@@ -1157,7 +1157,7 @@ static jam::JsonDocument::Emit getExpectedEmit (const jam::JsonDocument::Documen
     };
 }
 
-static int getRunMessages (std::string& report, int outputIndex, int expectedCount, int programIndex, std::string_view program)
+static int getRunMessages (jam::String& report, int outputIndex, int expectedCount, int programIndex, std::string_view program)
 {
     if (outputIndex < expectedCount)
     {
@@ -1168,7 +1168,7 @@ static int getRunMessages (std::string& report, int outputIndex, int expectedCou
     return 0;
 }
 
-static std::pair<int, int> runExpected (const jam::Array<std::string_view>& lines, int programIndex, jam::JsonDocument& filter, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, int expectedFirst, jam::Document::Element& inputContainer, const jam::Document::Token& token, std::string& report, const jam::JsonDocument::ModuleFile& getModuleFile)
+static std::pair<int, int> runExpected (const jam::Array<std::string_view>& lines, int programIndex, jam::JsonDocument& filter, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, int expectedFirst, jam::Document::Element& inputContainer, const jam::Document::Token& token, jam::String& report, const jam::JsonDocument::ModuleFile& getModuleFile)
 {
     const auto program { getLineAt (lines, programIndex) };
     const int expectedCount { documents.size() - expectedFirst };
@@ -1185,8 +1185,8 @@ static std::pair<int, int> runExpected (const jam::Array<std::string_view>& line
 
     const auto addMessage { [&report] (std::string_view message)
     {
-        jam::Format::appendBytes (report, message);
-        jam::Format::appendUtf8 (report, Chars::newline);
+        jam::String::appendBytes (report, message);
+        jam::Codec::Utf8::appendEncoded (report, Chars::newline);
     } };
 
     const auto [result, code] { run->applyToResults (filter, inputContainer, token, registry, variables, [] () -> std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*> { return { nullptr, nullptr, nullptr }; }, addMessage, [] () -> std::optional<std::string_view> { return std::nullopt; }, getModuleFile, emit) };
@@ -1196,7 +1196,7 @@ static std::pair<int, int> runExpected (const jam::Array<std::string_view>& line
     return { messages, 0 };
 }
 
-static std::pair<int, int> runProgram (const jam::Array<std::string_view>& lines, int programIndex, int end, jam::JsonDocument& filter, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, std::string& report, const jam::JsonDocument::ModuleFile& getModuleFile)
+static std::pair<int, int> runProgram (const jam::Array<std::string_view>& lines, int programIndex, int end, jam::JsonDocument& filter, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::String& report, const jam::JsonDocument::ModuleFile& getModuleFile)
 {
     const auto inputText { getLineAt (lines, programIndex + 1) };
     auto inputDocument { jam::JsonDocument::readValues (inputText, true, firstLine, firstColumn, false) };
@@ -1219,7 +1219,7 @@ static std::pair<int, int> runProgram (const jam::Array<std::string_view>& lines
     return runExpected (lines, programIndex, filter, documents, expectedFirst, inputContainer, token, report, getModuleFile);
 }
 
-static std::pair<int, int> runCase (const JsonOptions& options, const jam::Array<std::string_view>& lines, int programIndex, int end, std::string& report)
+static std::pair<int, int> runCase (const JsonOptions& options, const jam::Array<std::string_view>& lines, int programIndex, int end, jam::String& report)
 {
     const auto program { getLineAt (lines, programIndex) };
     jam::Array<std::unique_ptr<jam::JsonDocument>> documents;
@@ -1241,7 +1241,7 @@ static std::pair<int, int> runCase (const JsonOptions& options, const jam::Array
     return runProgram (lines, programIndex, end, *filter, documents, report, getModuleFile);
 }
 
-static std::pair<int, int> runTestBlock (const JsonOptions& options, const jam::Array<std::string_view>& lines, int index, std::string& report)
+static std::pair<int, int> runTestBlock (const JsonOptions& options, const jam::Array<std::string_view>& lines, int index, jam::String& report)
 {
     jam::SharedDocuments sharedDocuments;
 
@@ -1251,25 +1251,25 @@ static std::pair<int, int> runTestBlock (const JsonOptions& options, const jam::
     return runCase (options, lines, index, getBlockEnd (lines, index + 2), report);
 }
 
-static Stdio::Output getTestSummary (std::string& report, int passedCount, int runCount, int malformedCount, int skippedCount)
+static Stdio::Output getTestSummary (jam::String& report, int passedCount, int runCount, int malformedCount, int skippedCount)
 {
-    jam::Format::appendUtf8 (report, Chars::newline);
-    jam::Format::appendDecimal (report, passedCount);
-    jam::Format::appendBytes (report, text::Diagnostics::jsonTestOf);
-    jam::Format::appendDecimal (report, runCount);
-    jam::Format::appendBytes (report, text::Diagnostics::jsonTestSummary);
-    jam::Format::appendDecimal (report, malformedCount);
-    jam::Format::appendBytes (report, text::Diagnostics::jsonTestMalformed);
-    jam::Format::appendDecimal (report, skippedCount);
-    jam::Format::appendBytes (report, text::Diagnostics::jsonTestSkipped);
-    jam::Format::appendUtf8 (report, Chars::newline);
+    jam::Codec::Utf8::appendEncoded (report, Chars::newline);
+    jam::String::appendDecimal (report, passedCount);
+    jam::String::appendBytes (report, text::Diagnostics::jsonTestOf);
+    jam::String::appendDecimal (report, runCount);
+    jam::String::appendBytes (report, text::Diagnostics::jsonTestSummary);
+    jam::String::appendDecimal (report, malformedCount);
+    jam::String::appendBytes (report, text::Diagnostics::jsonTestMalformed);
+    jam::String::appendDecimal (report, skippedCount);
+    jam::String::appendBytes (report, text::Diagnostics::jsonTestSkipped);
+    jam::Codec::Utf8::appendEncoded (report, Chars::newline);
     const int exitCode { passedCount == runCount ? Stdio::exitSuccess : Stdio::exitMismatch };
     return Stdio::getOutput (exitCode, Stdio::getDocuments (std::move (report)));
 }
 
 static Stdio::Output runTestLines (const JsonOptions& options, const jam::Array<std::string_view>& lines)
 {
-    std::string report;
+    jam::String report;
     int testIndex { 0 };
     int runCount { 0 };
     int passedCount { 0 };

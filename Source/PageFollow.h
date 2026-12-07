@@ -71,7 +71,7 @@ private:
      *
      *  @return The bytes read since the previous offset.
      */
-    std::string readAppendedBytes();
+    jam::String readAppendedBytes();
     /** @brief Applies the output bound, writes the output, and quits if finished.
      *
      *  @param output The command output to write.

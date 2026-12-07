@@ -218,7 +218,7 @@ std::optional<std::string_view> Fields::getSelectedField (int requested,
     return std::string_view {};
 }
 
-juce::Result Fields::appendFormattedLine (std::string& output,
+juce::Result Fields::appendFormattedLine (jam::String& output,
                                           const jam::Array<std::string_view>& tokens,
                                           std::string_view displayPath,
                                           int lineNumber,
@@ -226,7 +226,7 @@ juce::Result Fields::appendFormattedLine (std::string& output,
 {
     if (tokens.isEmpty() and not isStrict)
     {
-        jam::Format::appendBytes (output, ending);
+        jam::String::appendBytes (output, ending);
         return juce::Result::ok();
     }
 
@@ -244,7 +244,7 @@ juce::Result Fields::appendFormattedLine (std::string& output,
             const int fieldIndex { firstIndex + offset * step };
 
             if (numWrittenFields > 0)
-                jam::Format::appendBytes (output, outputDelimiter);
+                jam::String::appendBytes (output, outputDelimiter);
 
             const auto field { getSelectedField (fieldIndex, tokens) };
 
@@ -256,16 +256,16 @@ juce::Result Fields::appendFormattedLine (std::string& output,
                                     Chars::colon,
                                     lineNumber);
 
-            jam::Format::appendBytes (output, *field);
+            jam::String::appendBytes (output, *field);
             ++numWrittenFields;
         }
     }
 
-    jam::Format::appendBytes (output, ending);
+    jam::String::appendBytes (output, ending);
     return juce::Result::ok();
 }
 
-std::pair<juce::Result, bool> Fields::appendFields (std::string& output,
+std::pair<juce::Result, bool> Fields::appendFields (jam::String& output,
                                                     jam::Array<std::string_view>& tokens,
                                                     std::string_view bytes,
                                                     std::string_view line,
@@ -297,7 +297,7 @@ std::tuple<juce::Result, bool, Stdio::Documents> Fields::getBytesOutput (std::st
 {
     static constexpr size_t maxInitialReserve { 65536 };
 
-    std::string output;
+    jam::String output;
     output.reserve (std::min (bytes.size(), maxInitialReserve));
     jam::Array<std::string_view> tokens;
     jam::RegExpAutomaton automaton;

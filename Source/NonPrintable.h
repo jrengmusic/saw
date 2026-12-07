@@ -26,7 +26,7 @@ public:
      *
      *  @return The visible text.
      */
-    static std::string getVisible (std::string_view bytes, Notation notation);
+    static jam::String getVisible (std::string_view bytes, Notation notation);
 
     /** @brief Returns the bytes with each unsafe byte replaced by the replacement codepoint.
      *
@@ -37,7 +37,7 @@ public:
      *
      *  @return The sanitized text.
      */
-    static std::string getSanitized (std::string_view bytes);
+    static jam::String getSanitized (std::string_view bytes);
 
     /** @brief Returns the bytes with each ANSI escape sequence removed.
      *
@@ -47,7 +47,7 @@ public:
      *
      *  @return The text without the escape sequences.
      */
-    static std::string getWithoutSequences (std::string_view bytes);
+    static jam::String getWithoutSequences (std::string_view bytes);
 
     /** @brief Returns the bytes with each tab expanded to the next tab stop, and each line feed kept.
      *
@@ -58,7 +58,7 @@ public:
      *
      *  @return The text with the tabs expanded.
      */
-    static std::string getExpanded (std::string_view bytes, size_t tabWidth);
+    static jam::String getExpanded (std::string_view bytes, size_t tabWidth);
 
     /** @brief Returns the one-based numbers of the lines that a squeeze keeps.
      *
@@ -78,7 +78,7 @@ public:
      *
      *  @return The text of the kept lines.
      */
-    static std::string getLinesText (std::string_view bytes, const jam::Array<int>& lineNumbers);
+    static jam::String getLinesText (std::string_view bytes, const jam::Array<int>& lineNumbers);
 
     /** @brief Tests whether the bytes start with a UTF-16 byte order mark.
      *
@@ -96,12 +96,12 @@ public:
      *
      *  @return The UTF-8 text.
      */
-    static std::string getDecoded (std::string_view bytes);
+    static jam::String getDecoded (std::string_view bytes);
 
     /** @brief Appends one byte as a two-digit hex escape, `\\x` followed by the digits.
      *
      *  @param output The text that receives the escape.
      *  @param byte   The byte to escape.
      */
-    static void appendByteEscape (std::string& output, unsigned char byte);
+    static void appendByteEscape (jam::String& output, unsigned char byte);
 };

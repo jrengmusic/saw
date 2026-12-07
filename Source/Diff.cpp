@@ -94,10 +94,10 @@ static Stdio::Output getTextOutput (std::string_view firstPath, std::string_view
     if (targetStatus.failed())
         return Stdio::getFailure (targetStatus);
 
-    std::string diffText;
+    jam::String diffText;
     LineDiff (*original, *target).appendUnifiedDiff (diffText, *original, target->getBytes(), target->getDisplayPath(), Stdio::newline);
 
-    if (diffText.empty())
+    if (diffText.isEmpty())
         return Stdio::getOutput (Stdio::exitSuccess);
 
     return Stdio::getOutput (Stdio::exitMismatch, Stdio::getDocuments (std::move (diffText)));

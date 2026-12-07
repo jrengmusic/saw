@@ -149,7 +149,7 @@ Replace::Replace (const Arguments& arguments, std::unique_ptr<Pattern> newPatter
 {
 }
 
-std::pair<juce::Result, int> Replace::appendReplacedLine (std::string& output, std::string_view line) const
+std::pair<juce::Result, int> Replace::appendReplacedLine (jam::String& output, std::string_view line) const
 {
     size_t offset { 0 };
     size_t printedUpTo { 0 };
@@ -168,31 +168,31 @@ std::pair<juce::Result, int> Replace::appendReplacedLine (std::string& output, s
         const auto match { *captures.at (0) };
         const size_t matchStart { static_cast<size_t> (match.data() - line.data()) };
         const size_t matchEnd { matchStart + match.size() };
-        jam::Format::appendBytes (output, line.substr (printedUpTo, matchStart - printedUpTo));
+        jam::String::appendBytes (output, line.substr (printedUpTo, matchStart - printedUpTo));
         appendExpandedReplacement (output, captures);
         ++matchCount;
         printedUpTo = matchEnd;
         offset = match.empty() ? jam::RegExp::getNextPosition (line, matchEnd, true) : matchEnd;
     }
 
-    jam::Format::appendBytes (output, line.substr (printedUpTo));
+    jam::String::appendBytes (output, line.substr (printedUpTo));
     return { juce::Result::ok(), matchCount };
 }
 
-void Replace::appendExpandedReplacement (std::string& output, const Pattern::Captures& captures) const
+void Replace::appendExpandedReplacement (jam::String& output, const Pattern::Captures& captures) const
 {
     if (not isRegex)
     {
-        jam::Format::appendBytes (output, replacementText);
+        jam::String::appendBytes (output, replacementText);
     }
     else
     {
         for (const auto& [groupIndex, tokenRange] : replacementTokens)
         {
             if (groupIndex == noCapture)
-                jam::Format::appendBytes (output, replacementText.substr (static_cast<size_t> (tokenRange.getStart()), static_cast<size_t> (tokenRange.getLength())));
+                jam::String::appendBytes (output, replacementText.substr (static_cast<size_t> (tokenRange.getStart()), static_cast<size_t> (tokenRange.getLength())));
             else
-                jam::Format::appendBytes (output, captures.at (groupIndex).value_or (std::string_view {}));
+                jam::String::appendBytes (output, captures.at (groupIndex).value_or (std::string_view {}));
         }
     }
 }
@@ -201,7 +201,7 @@ std::tuple<juce::Result, LineDiff, int> Replace::getDocumentDiff (const TextDocu
 {
     juce::Result status { juce::Result::ok() };
     int totalEdits { 0 };
-    std::string replacedLine;
+    jam::String replacedLine;
     const auto activeRange { lineRange.getIntersectionWith (juce::Range<int> (1, document.getNumLines() + 1)) };
     const auto bytes { document.getBytes() };
     const size_t firstOffset { activeRange.isEmpty() ? bytes.size() : static_cast<size_t> (document.getLine (activeRange.getStart()).data() - bytes.data()) };

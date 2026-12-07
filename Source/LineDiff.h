@@ -99,7 +99,7 @@ public:
      *  @param isOriginalExisting True when the original file exists.
      *  @param isPlannedExisting  True when the planned file exists.
      */
-    void appendUnifiedDiff (std::string& output,
+    void appendUnifiedDiff (jam::String& output,
                             const TextDocument& original,
                             std::string_view plannedBytes,
                             std::string_view plannedPath,
@@ -274,7 +274,7 @@ private:
      *  @param oldEnd               The zero-based index that ends the original lines of the hunk, exclusive.
      *  @param newStart             The zero-based index of the first planned line of the hunk.
      */
-    void appendHunkBody (std::string& output,
+    void appendHunkBody (jam::String& output,
                          const TextDocument& original,
                          std::string_view plannedBytes,
                          int incompletePlannedLine,
@@ -293,7 +293,7 @@ private:
      *  @param originalLine          The zero-based index of the first original line of the change.
      *  @param plannedLine           The zero-based index of the first planned line of the change.
      */
-    void appendHunkChange (std::string& output,
+    void appendHunkChange (jam::String& output,
                            const TextDocument& original,
                            std::string_view plannedBytes,
                            int incompletePlannedLine,
@@ -302,7 +302,7 @@ private:
                            int plannedLine) const;
 
     /** @brief The planned bytes. The callable constructor builds them, and the Myers constructor leaves them empty. */
-    std::string plannedText;
+    jam::String plannedText;
 
     /** @brief Ordered list of line-level changes.
      */
@@ -323,7 +323,7 @@ private:
      *  @param zeroBasedStart The zero-based index of the first line of the range.
      *  @param lineCount      The number of lines in the range.
      */
-    static void appendHunkRange (std::string& output, int zeroBasedStart, int lineCount);
+    static void appendHunkRange (jam::String& output, int zeroBasedStart, int lineCount);
 
     /** @brief Marks the planned line above a removal, or the first line when no line is above it.
      *

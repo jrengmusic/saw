@@ -258,7 +258,7 @@ namespace Id
     static constexpr std::string_view deletion                       { "delete"                                                    };///< Patch delete operation key.
     static constexpr std::string_view insertBefore                   { "insertBefore"                                              };///< Patch insert-before operation key.
     static constexpr std::string_view insertAfter                    { "insertAfter"                                               };///< Patch insert-after operation key.
-    static constexpr std::string_view hash                           { "hash"                                                      };///< Line or file hash key.
+    static constexpr std::string_view lineHash                       { "hash"                                                      };///< Line or file hash key.
     static constexpr std::string_view timestamp                      { "timestamp"                                                 };///< Undo transaction timestamp key.
     static constexpr std::string_view transactionCommand             { "command"                                                   };///< Undo transaction command key.
     static constexpr std::string_view files                          { "files"                                                     };///< Undo transaction files array key.
@@ -268,7 +268,7 @@ namespace Id
     static constexpr std::string_view postHash                       { "postHash"                                                  };///< File hash after apply.
     static constexpr std::string_view executable                     { "executable"                                                };///< Executable bit flag key.
     static constexpr std::string_view run                            { "run"                                                       };///< Name of the MCP tool that runs a saw command line.
-    static constexpr std::string_view status                         { "status"                                                    };///< MCP result key for the status of the command.
+    static constexpr std::string_view commandStatus                  { "status"                                                    };///< MCP result key for the status of the command.
     static constexpr std::string_view output                         { "output"                                                    };///< MCP result key for the standard output text.
     static constexpr std::string_view outputBase64                   { "outputBase64"                                              };///< MCP result key for the standard output in base64.
     static constexpr std::string_view errors                         { "errors"                                                    };///< MCP result key for the standard error text.

@@ -216,20 +216,20 @@ static int getHunkDelta (const jam::Array<LineDiff::Change>& changes, juce::Rang
     return delta;
 }
 
-static void appendDiffLine (std::string& output,
+static void appendDiffLine (jam::String& output,
                             juce::juce_wchar prefixChar,
                             std::string_view lineText,
                             bool isMissingTrailingNewline)
 {
-    jam::Format::appendUtf8 (output, prefixChar);
-    jam::Format::appendBytes (output, lineText);
-    jam::Format::appendUtf8 (output, Chars::newline);
+    jam::Codec::Utf8::appendEncoded (output, prefixChar);
+    jam::String::appendBytes (output, lineText);
+    jam::Codec::Utf8::appendEncoded (output, Chars::newline);
 
     if (isMissingTrailingNewline)
-        jam::Format::appendBytes (output, text::Diagnostics::diffNoNewline);
+        jam::String::appendBytes (output, text::Diagnostics::diffNoNewline);
 }
 
-static void appendContextLines (std::string& output,
+static void appendContextLines (jam::String& output,
                                 const TextDocument& original,
                                 int originalLine,
                                 int endOriginalLine)
@@ -376,10 +376,10 @@ void LineDiff::appendWithEnding (const TextDocument& original,
                                  std::optional<std::string_view> lastEnding)
 {
     if (lastEnding.has_value() and lastEnding->empty())
-        jam::Format::appendBytes (plannedText, original.getLineEnding());
+        jam::String::appendBytes (plannedText, original.getLineEnding());
 
-    jam::Format::appendBytes (plannedText, bytes);
-    jam::Format::appendBytes (plannedText, ending);
+    jam::String::appendBytes (plannedText, bytes);
+    jam::String::appendBytes (plannedText, ending);
 }
 
 void LineDiff::setPlannedEnd (const TextDocument& original, std::optional<std::string_view> lastEnding, bool isVerbatim)
@@ -397,7 +397,7 @@ void LineDiff::setPlannedEnd (const TextDocument& original, std::optional<std::s
         if (lastEnding.has_value() and not isVerbatim)
         {
             if (isNewlineAppended and lastEnding->empty())
-                jam::Format::appendBytes (plannedText, original.getLineEnding());
+                jam::String::appendBytes (plannedText, original.getLineEnding());
 
             if (not isNewlineAppended)
                 plannedText.resize (plannedText.size() - lastEnding->size());
@@ -482,19 +482,19 @@ jam::Array<int> LineDiff::getLineChanges (int numLines) const
     return lineChanges;
 }
 
-void LineDiff::appendHunkRange (std::string& output, int zeroBasedStart, int lineCount)
+void LineDiff::appendHunkRange (jam::String& output, int zeroBasedStart, int lineCount)
 {
     assert (lineCount >= 0);
-    jam::Format::appendDecimal (output, lineCount == 0 ? zeroBasedStart : zeroBasedStart + 1);
+    jam::String::appendDecimal (output, lineCount == 0 ? zeroBasedStart : zeroBasedStart + 1);
 
     if (lineCount != 1)
     {
-        jam::Format::appendUtf8 (output, Chars::comma);
-        jam::Format::appendDecimal (output, lineCount);
+        jam::Codec::Utf8::appendEncoded (output, Chars::comma);
+        jam::String::appendDecimal (output, lineCount);
     }
 }
 
-void LineDiff::appendHunkChange (std::string& output,
+void LineDiff::appendHunkChange (jam::String& output,
                                  const TextDocument& original,
                                  std::string_view plannedBytes,
                                  int incompletePlannedLine,
@@ -516,7 +516,7 @@ void LineDiff::appendHunkChange (std::string& output,
     }
 }
 
-void LineDiff::appendHunkBody (std::string& output,
+void LineDiff::appendHunkBody (jam::String& output,
                                const TextDocument& original,
                                std::string_view plannedBytes,
                                int incompletePlannedLine,
@@ -542,21 +542,21 @@ void LineDiff::appendHunkBody (std::string& output,
     appendContextLines (output, original, originalLine, oldEnd);
 }
 
-void LineDiff::appendUnifiedDiff (std::string& output, const TextDocument& original, std::string_view plannedBytes, std::string_view plannedPath, std::string_view plannedHeaderEnd, bool isOriginalExisting, bool isPlannedExisting) const
+void LineDiff::appendUnifiedDiff (jam::String& output, const TextDocument& original, std::string_view plannedBytes, std::string_view plannedPath, std::string_view plannedHeaderEnd, bool isOriginalExisting, bool isPlannedExisting) const
 {
     if (not changes.isEmpty())
     {
         const int incompletePlannedLine { getIncompleteLineNumber (plannedBytes) };
-        jam::Format::appendBytes (output, text::Formats::diffOldHeader);
-        jam::Format::appendBytes (output, isOriginalExisting ? original.getDisplayPath() : Id::nullDevice);
-        jam::Format::appendUtf8 (output, Chars::newline);
-        jam::Format::appendBytes (output, text::Formats::diffNewHeader);
-        jam::Format::appendBytes (output, isPlannedExisting ? plannedPath : Id::nullDevice);
+        jam::String::appendBytes (output, text::Formats::diffOldHeader);
+        jam::String::appendBytes (output, isOriginalExisting ? original.getDisplayPath() : Id::nullDevice);
+        jam::Codec::Utf8::appendEncoded (output, Chars::newline);
+        jam::String::appendBytes (output, text::Formats::diffNewHeader);
+        jam::String::appendBytes (output, isPlannedExisting ? plannedPath : Id::nullDevice);
 
         if (isPlannedExisting)
-            jam::Format::appendBytes (output, plannedHeaderEnd);
+            jam::String::appendBytes (output, plannedHeaderEnd);
         else
-            jam::Format::appendUtf8 (output, Chars::newline);
+            jam::Codec::Utf8::appendEncoded (output, Chars::newline);
         int cumulativeDelta { 0 };
         int hunkStart { 0 };
 
@@ -581,11 +581,11 @@ void LineDiff::appendUnifiedDiff (std::string& output, const TextDocument& origi
             const int oldEnd { std::min (original.getNumLines(), lastChange.start + lastChange.length + contextLineCount) };
             const int hunkDelta { getHunkDelta (changes, hunkRange) };
             const int newStart { oldStart + cumulativeDelta };
-            jam::Format::appendBytes (output, text::Formats::diffHunkOpen);
+            jam::String::appendBytes (output, text::Formats::diffHunkOpen);
             appendHunkRange (output, oldStart, oldEnd - oldStart);
-            jam::Format::appendBytes (output, text::Formats::diffHunkNew);
+            jam::String::appendBytes (output, text::Formats::diffHunkNew);
             appendHunkRange (output, newStart, (oldEnd - oldStart) + hunkDelta);
-            jam::Format::appendBytes (output, text::Formats::diffHunkClose);
+            jam::String::appendBytes (output, text::Formats::diffHunkClose);
             appendHunkBody (output, original, plannedBytes, incompletePlannedLine, hunkRange, oldStart, oldEnd, newStart);
             cumulativeDelta += hunkDelta;
             hunkStart = hunkEnd;

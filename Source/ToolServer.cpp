@@ -3,7 +3,7 @@
 
 ToolServer::ToolServer()
 {
-    server.addTool (Id::run, [this] (const juce::Identifier&, const juce::String& requestId, const jam::JsonDocument& document, const jam::Document::Element& arguments)
+    server.addTool (Id::run, [this] (const jam::Identifier&, const jam::String& requestId, const jam::JsonDocument& document, const jam::Document::Element& arguments)
     {
         runTool (requestId, document, arguments);
     });
@@ -63,7 +63,7 @@ template <typename Function>
 static bool isValidText (const Function& applyText)
 {
     bool isValid { true };
-    applyText ([&isValid] (std::string_view text) { isValid = isValid and jam::Utf8::isValid (text); });
+    applyText ([&isValid] (std::string_view text) { isValid = isValid and jam::Codec::Utf8::isValid (text); });
     return isValid;
 }
 
@@ -76,11 +76,11 @@ static void setText (jam::ModelContextServer::Content& content, std::string_view
         content.setBase64 (encodedName, applyText);
 }
 
-void ToolServer::runTool (const juce::String& requestId, const jam::JsonDocument& document, const jam::Document::Element& arguments)
+void ToolServer::runTool (const jam::String& requestId, const jam::JsonDocument& document, const jam::Document::Element& arguments)
 {
     const auto directory { document.getString (document.get (arguments, jam::Strings::getView (Id::directory.toString()))) };
 
-    const auto directoryPath { jam::Strings::fromView (directory) };
+    const auto directoryPath { jam::String { directory }.toJuceString() };
 
     if (juce::File::isAbsolutePath (directoryPath) and juce::File { directoryPath }.setAsCurrentWorkingDirectory())
     {
@@ -116,7 +116,7 @@ void ToolServer::runTool (const juce::String& requestId, const jam::JsonDocument
 
         server.sendResponse (requestId, [statusText, &applyOutput, &applyErrors, isOutputValid, areErrorsValid] (jam::ModelContextServer::Content& content)
         {
-            content.setText (Id::status, [statusText] (const auto& appendText) { appendText (statusText); });
+            content.setText (Id::commandStatus, [statusText] (const auto& appendText) { appendText (statusText); });
             setText (content, Id::output, Id::outputBase64, applyOutput, isOutputValid);
             setText (content, Id::errors, Id::errorsBase64, applyErrors, areErrorsValid);
         });

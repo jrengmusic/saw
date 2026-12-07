@@ -7,7 +7,7 @@ int PatchValidator::getIntMember (const jam::JsonDocument& document,
                                   const jam::Document::Element& object,
                                   std::string_view key)
 {
-    return jam::Format::getNumber<int> (document.getView (document.get (object, key)));
+    return jam::String::getNumber<int> (document.getView (document.get (object, key)));
 }
 
 static std::optional<int> getIntValue (const jam::JsonDocument& document,
@@ -92,10 +92,10 @@ static bool hasOnlyAllowedKeys (const jam::JsonDocument& document,
 static bool hasValidOptionalHash (const jam::JsonDocument& document,
                                   const jam::Document::Element& object)
 {
-    if (not document.contains (object, Id::hash))
+    if (not document.contains (object, Id::lineHash))
         return true;
 
-    const auto& token { document.get (object, Id::hash) };
+    const auto& token { document.get (object, Id::lineHash) };
 
     if (token.type != map::JsonTokenType::string)
         return false;
@@ -111,7 +111,7 @@ static bool hasValidBaseFields (const jam::JsonDocument& document,
                                 juce::Span<const std::string_view> allowedKeys)
 {
     return hasOnlyAllowedKeys (document, object, allowedKeys)
-           and hasValidString (document, object, jam::Strings::getView (Id::file.toString()), false)
+           and hasValidString (document, object, jam::Strings::getView (Id::file), false)
            and hasValidOptionalHash (document, object);
 }
 
@@ -123,105 +123,105 @@ static bool hasValidStartEndLines (const jam::JsonDocument& document,
     return startLine.has_value() and endLine.has_value();
 }
 
-static bool isValidColumnSpanEntry (const juce::Identifier&,
+static bool isValidColumnSpanEntry (const jam::Identifier&,
                                     const jam::JsonDocument& document,
                                     const jam::Document::Element& object)
 {
-    const std::array allowedKeys { jam::Strings::getView (Id::file.toString()),
-                                   jam::Strings::getView (Id::line.toString()),
+    const std::array allowedKeys { jam::Strings::getView (Id::file),
+                                   jam::Strings::getView (Id::line),
                                    Id::startCol,
                                    Id::endCol,
-                                   jam::Strings::getView (Id::text.toString()),
-                                   Id::hash };
-    const auto lineNumber { getIntValue (document, object, jam::Strings::getView (Id::line.toString()), 1) };
+                                   jam::Strings::getView (Id::text),
+                                   Id::lineHash };
+    const auto lineNumber { getIntValue (document, object, jam::Strings::getView (Id::line), 1) };
     const auto startColumn { getIntValue (document, object, Id::startCol, 0) };
     const auto endColumn { startColumn.has_value() ? getIntValue (document, object, Id::endCol, *startColumn) : std::nullopt };
     return hasValidBaseFields (document, object, allowedKeys)
            and lineNumber.has_value()
            and startColumn.has_value()
            and endColumn.has_value()
-           and hasValidString (document, object, jam::Strings::getView (Id::text.toString()), true);
+           and hasValidString (document, object, jam::Strings::getView (Id::text), true);
 }
 
-static bool isValidDeleteEntry (const juce::Identifier&,
+static bool isValidDeleteEntry (const jam::Identifier&,
                                 const jam::JsonDocument& document,
                                 const jam::Document::Element& object)
 {
-    const std::array allowedKeys { jam::Strings::getView (Id::file.toString()),
-                                   jam::Strings::getView (Id::line.toString()),
+    const std::array allowedKeys { jam::Strings::getView (Id::file),
+                                   jam::Strings::getView (Id::line),
                                    Id::startLine,
                                    Id::lastLine,
                                    Id::deletion,
-                                   Id::hash };
+                                   Id::lineHash };
     const auto& deleteToken { document.get (object, Id::deletion) };
     const bool isDeleteTrue { deleteToken.type == map::JsonTokenType::boolean and document.getBoolean (deleteToken) };
-    const bool hasSingleLine { getIntValue (document, object, jam::Strings::getView (Id::line.toString()), 1).has_value()
+    const bool hasSingleLine { getIntValue (document, object, jam::Strings::getView (Id::line), 1).has_value()
                                and not document.contains (object, Id::startLine)
                                and not document.contains (object, Id::lastLine) };
-    const bool hasLineRange { hasValidStartEndLines (document, object) and not document.contains (object, jam::Strings::getView (Id::line.toString())) };
+    const bool hasLineRange { hasValidStartEndLines (document, object) and not document.contains (object, jam::Strings::getView (Id::line)) };
     return hasValidBaseFields (document, object, allowedKeys)
            and isDeleteTrue
            and (hasSingleLine or hasLineRange);
 }
 
-static bool isValidRangeReplaceEntry (const juce::Identifier&,
+static bool isValidRangeReplaceEntry (const jam::Identifier&,
                                       const jam::JsonDocument& document,
                                       const jam::Document::Element& object)
 {
-    const std::array allowedKeys { jam::Strings::getView (Id::file.toString()),
+    const std::array allowedKeys { jam::Strings::getView (Id::file),
                                    Id::startLine,
                                    Id::lastLine,
-                                   jam::Strings::getView (Id::text.toString()),
-                                   Id::hash };
+                                   jam::Strings::getView (Id::text),
+                                   Id::lineHash };
     return hasValidBaseFields (document, object, allowedKeys)
            and hasValidStartEndLines (document, object)
-           and hasValidString (document, object, jam::Strings::getView (Id::text.toString()), true);
+           and hasValidString (document, object, jam::Strings::getView (Id::text), true);
 }
 
-static bool isValidInsertEntry (const juce::Identifier& key,
+static bool isValidInsertEntry (const jam::Identifier& key,
                                 const jam::JsonDocument& document,
                                 const jam::Document::Element& object)
 {
-    static const juce::Identifier insertAfterKey { jam::Strings::fromView (Id::insertAfter) };
+    static const jam::Identifier insertAfterKey { Id::insertAfter };
     const int minimumLine { key == insertAfterKey ? 0 : 1 };
-    const std::array allowedKeys { jam::Strings::getView (Id::file.toString()),
-                                   jam::Strings::getView (key.toString()),
-                                   jam::Strings::getView (Id::text.toString()),
-                                   Id::hash };
-    const auto targetLine { getIntValue (document, object, jam::Strings::getView (key.toString()), minimumLine) };
+    const std::array allowedKeys { jam::Strings::getView (Id::file),
+                                   jam::Strings::getView (key),
+                                   jam::Strings::getView (Id::text),
+                                   Id::lineHash };
+    const auto targetLine { getIntValue (document, object, jam::Strings::getView (key), minimumLine) };
     return hasValidBaseFields (document, object, allowedKeys)
            and targetLine.has_value()
-           and hasValidString (document, object, jam::Strings::getView (Id::text.toString()), true);
+           and hasValidString (document, object, jam::Strings::getView (Id::text), true);
 }
 
-static const jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, bool (const jam::JsonDocument&, const jam::Document::Element&)>& getEntryValidators()
+static const jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, bool (const jam::JsonDocument&, const jam::Document::Element&)>& getEntryValidators()
 {
     static const auto entryValidators (
         []
         {
-            jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, bool (const jam::JsonDocument&, const jam::Document::Element&)> entryValidators;
-            entryValidators.add (juce::Identifier (jam::Strings::fromView (Id::startCol)), &isValidColumnSpanEntry);
-            entryValidators.add (juce::Identifier (jam::Strings::fromView (Id::deletion)), &isValidDeleteEntry);
-            entryValidators.add (juce::Identifier (jam::Strings::fromView (Id::startLine)), &isValidRangeReplaceEntry);
-            entryValidators.add (juce::Identifier (jam::Strings::fromView (Id::insertAfter)), &isValidInsertEntry);
-            entryValidators.add (juce::Identifier (jam::Strings::fromView (Id::insertBefore)), &isValidInsertEntry);
+            jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, bool (const jam::JsonDocument&, const jam::Document::Element&)> entryValidators;
+            entryValidators.add (jam::Identifier { Id::startCol }, &isValidColumnSpanEntry);
+            entryValidators.add (jam::Identifier { Id::deletion }, &isValidDeleteEntry);
+            entryValidators.add (jam::Identifier { Id::startLine }, &isValidRangeReplaceEntry);
+            entryValidators.add (jam::Identifier { Id::insertAfter }, &isValidInsertEntry);
+            entryValidators.add (jam::Identifier { Id::insertBefore }, &isValidInsertEntry);
             return entryValidators;
         }());
 
     return entryValidators;
 }
 
-juce::Identifier PatchValidator::getEntryShapeKey (const jam::JsonDocument& document,
+jam::Identifier PatchValidator::getEntryShapeKey (const jam::JsonDocument& document,
                                                    const jam::Document::Element& object)
 {
-    static const juce::Identifier deletionKey { jam::Strings::fromView (Id::deletion) };
+    static const jam::Identifier deletionKey { Id::deletion };
     const bool hasDeletion { document.contains (object, Id::deletion) };
     const bool hasColumnOrInsert { document.contains (object, Id::startCol)
                                    or document.contains (object, Id::insertAfter)
                                    or document.contains (object, Id::insertBefore) };
 
     if (hasDeletion)
-        return hasColumnOrInsert ? juce::Identifier {} : deletionKey;
+        return hasColumnOrInsert ? jam::Identifier {} : deletionKey;
 
     const std::array shapeKeys { Id::startCol, Id::startLine, Id::insertAfter, Id::insertBefore };
     std::string_view matchedKey;
@@ -236,15 +236,15 @@ juce::Identifier PatchValidator::getEntryShapeKey (const jam::JsonDocument& docu
         }
     }
 
-    return matchCount == 1 ? juce::Identifier (jam::Strings::fromView (matchedKey)) : juce::Identifier {};
+    return matchCount == 1 ? jam::Identifier { matchedKey } : jam::Identifier {};
 }
 
-static juce::String getEntryError (int index, std::string_view reason)
+static jam::String getEntryError (int index, std::string_view reason)
 {
-    return Stdio::fail (text::Diagnostics::failPatchEntryInvalid, index, jam::Strings::getView (Id::diagnosticSeparator), reason).getErrorMessage();
+    return jam::String { Stdio::fail (text::Diagnostics::failPatchEntryInvalid, index, jam::Strings::getView (Id::diagnosticSeparator), reason).getErrorMessage() };
 }
 
-static juce::String getEntryFailure (const jam::JsonDocument& document,
+static jam::String getEntryFailure (const jam::JsonDocument& document,
                                      const jam::Document::Element& arrayElement,
                                      const jam::Document::Token& entryToken,
                                      int index)
@@ -267,7 +267,7 @@ static juce::String getEntryFailure (const jam::JsonDocument& document,
     return {};
 }
 
-static juce::Result isValidPatchSchema (const juce::String&, const jam::Document& document)
+static juce::Result isValidPatchSchema (const jam::String&, const jam::Document& document)
 {
     const auto& jsonDocument { static_cast<const jam::JsonDocument&> (document) };
     const auto& rootTokens { *document.getRoot()->get<jam::Document::Tokens> (Id::tokens) };
@@ -306,7 +306,7 @@ juce::Range<int> PatchValidator::getEntryLineRange (const jam::JsonDocument& doc
     return { startLine, endLine + 1 };
 }
 
-static std::pair<bool, int> getColumnSpanBounds (const juce::Identifier&,
+static std::pair<bool, int> getColumnSpanBounds (const jam::Identifier&,
                                                  const jam::JsonDocument& document,
                                                  const jam::Document::Element& object,
                                                  const TextDocument& targetDocument)
@@ -321,7 +321,7 @@ static std::pair<bool, int> getColumnSpanBounds (const juce::Identifier&,
     return { endCol <= lineLength, line };
 }
 
-static std::pair<bool, int> getLineRangeBounds (const juce::Identifier&,
+static std::pair<bool, int> getLineRangeBounds (const jam::Identifier&,
                                                 const jam::JsonDocument& document,
                                                 const jam::Document::Element& object,
                                                 const TextDocument& targetDocument)
@@ -331,7 +331,7 @@ static std::pair<bool, int> getLineRangeBounds (const juce::Identifier&,
     return { inBounds, range.getStart() };
 }
 
-static std::pair<bool, int> getInsertBounds (const juce::Identifier& key,
+static std::pair<bool, int> getInsertBounds (const jam::Identifier& key,
                                              const jam::JsonDocument& document,
                                              const jam::Document::Element& object,
                                              const TextDocument& targetDocument)
@@ -340,17 +340,17 @@ static std::pair<bool, int> getInsertBounds (const juce::Identifier& key,
     return { line <= targetDocument.getNumLines(), line };
 }
 
-static const jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, std::pair<bool, int> (const jam::JsonDocument&, const jam::Document::Element&, const TextDocument&)>& getEntryBounds()
+static const jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, std::pair<bool, int> (const jam::JsonDocument&, const jam::Document::Element&, const TextDocument&)>& getEntryBounds()
 {
     static const auto entryBounds (
         []
         {
-            jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, std::pair<bool, int> (const jam::JsonDocument&, const jam::Document::Element&, const TextDocument&)> entryBounds;
-            entryBounds.add (juce::Identifier (jam::Strings::fromView (Id::startCol)), &getColumnSpanBounds);
-            entryBounds.add (juce::Identifier (jam::Strings::fromView (Id::deletion)), &getLineRangeBounds);
-            entryBounds.add (juce::Identifier (jam::Strings::fromView (Id::startLine)), &getLineRangeBounds);
-            entryBounds.add (juce::Identifier (jam::Strings::fromView (Id::insertAfter)), &getInsertBounds);
-            entryBounds.add (juce::Identifier (jam::Strings::fromView (Id::insertBefore)), &getInsertBounds);
+            jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, std::pair<bool, int> (const jam::JsonDocument&, const jam::Document::Element&, const TextDocument&)> entryBounds;
+            entryBounds.add (jam::Identifier { Id::startCol }, &getColumnSpanBounds);
+            entryBounds.add (jam::Identifier { Id::deletion }, &getLineRangeBounds);
+            entryBounds.add (jam::Identifier { Id::startLine }, &getLineRangeBounds);
+            entryBounds.add (jam::Identifier { Id::insertAfter }, &getInsertBounds);
+            entryBounds.add (jam::Identifier { Id::insertBefore }, &getInsertBounds);
             return entryBounds;
         }());
 
@@ -362,8 +362,8 @@ static juce::Result getHashCheckResult (const jam::JsonDocument& document,
                                         const TextDocument& targetDocument,
                                         int hashLine)
 {
-    if (document.contains (object, Id::hash))
-        return targetDocument.getLineHashStatus (hashLine, document.getString (document.get (object, Id::hash)));
+    if (document.contains (object, Id::lineHash))
+        return targetDocument.getLineHashStatus (hashLine, document.getString (document.get (object, Id::lineHash)));
 
     return juce::Result::ok();
 }
@@ -537,7 +537,7 @@ static juce::Result getInsertConflict (const jam::Array<int>& insertLines,
 void PatchValidator::addRules (Rules& rules)
 {
     jam::JsonValidator::addRules (rules);
-    rules.add (jam::Strings::fromView (Id::patch), &isValidPatchSchema);
+    rules.add (jam::String { Id::patch }, &isValidPatchSchema);
 }
 
 const PatchValidator::Rules& PatchValidator::getRules() const

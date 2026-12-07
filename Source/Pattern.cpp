@@ -21,26 +21,26 @@ static bool isWordByte (char byte) noexcept
     return jam::Document::isLetter (static_cast<unsigned char> (byte)) or jam::Document::isDigit (static_cast<unsigned char> (byte)) or byte == static_cast<char> (Chars::underscore);
 }
 
-static std::string getFoldedText (std::string_view sourceText, bool isIgnoreCase)
+static jam::String getFoldedText (std::string_view sourceText, bool isIgnoreCase)
 {
-    std::string folded { sourceText };
-    if (isIgnoreCase) std::transform (folded.begin(), folded.end(), folded.begin(), getLowerCaseAscii);
+    jam::String folded { sourceText };
+    if (isIgnoreCase) std::transform (folded.rawData(), std::next (folded.rawData(), static_cast<std::ptrdiff_t> (folded.size())), folded.rawData(), getLowerCaseAscii);
     return folded;
 }
 
-static std::string getEscapedLiteralRegex (std::string_view literal, bool isIgnoreCase)
+static jam::String getEscapedLiteralRegex (std::string_view literal, bool isIgnoreCase)
 {
-    std::string regex;
+    jam::String regex;
 
     for (const char byte : literal)
     {
         if (isIgnoreCase and jam::Document::isLetter (static_cast<unsigned char> (byte)))
         {
             const char lowerByte { getLowerCaseAscii (byte) };
-            jam::Format::appendUtf8 (regex, Chars::openBracket);
-            jam::Format::appendUtf8 (regex, lowerByte);
-            jam::Format::appendUtf8 (regex, getUpperCaseAscii (lowerByte));
-            jam::Format::appendUtf8 (regex, Chars::closeBracket);
+            jam::Codec::Utf8::appendEncoded (regex, Chars::openBracket);
+            jam::Codec::Utf8::appendEncoded (regex, lowerByte);
+            jam::Codec::Utf8::appendEncoded (regex, getUpperCaseAscii (lowerByte));
+            jam::Codec::Utf8::appendEncoded (regex, Chars::closeBracket);
         }
         else
         {
@@ -75,96 +75,97 @@ static juce::Result getTextsValidity (juce::Span<const std::string_view> pattern
     return juce::Result::ok();
 }
 
-static std::string getRegexSource (juce::Span<const std::string_view> patternTexts, bool isRegex, bool isIgnoreCase)
+static jam::String getRegexSource (juce::Span<const std::string_view> patternTexts, bool isRegex, bool isIgnoreCase)
 {
-    if (patternTexts.size() == 1) return std::string { patternTexts.front() };
+    if (patternTexts.size() == 1) return jam::String { patternTexts.front() };
 
-    std::string source;
+    jam::String source;
 
     for (size_t index { 0 }; index < patternTexts.size(); ++index)
     {
         const std::string_view patternText { patternTexts[index] };
 
-        if (index > 0) jam::Format::appendUtf8 (source, Chars::pipe);
+        if (index > 0) jam::Codec::Utf8::appendEncoded (source, Chars::pipe);
 
-        jam::Format::appendBytes (source, Id::groupRegexPrefix);
-        jam::Format::appendBytes (source, isRegex ? patternText : getEscapedLiteralRegex (patternText, isIgnoreCase));
-        jam::Format::appendUtf8 (source, Chars::closeParen);
+        jam::String::appendBytes (source, Id::groupRegexPrefix);
+        const jam::String escaped { isRegex ? jam::String {} : getEscapedLiteralRegex (patternText, isIgnoreCase) };
+        jam::String::appendBytes (source, isRegex ? patternText : std::string_view { escaped });
+        jam::Codec::Utf8::appendEncoded (source, Chars::closeParen);
     }
 
     return source;
 }
 
-static std::string getJoinedTexts (juce::Span<const std::string_view> patternTexts)
+static jam::String getJoinedTexts (juce::Span<const std::string_view> patternTexts)
 {
-    std::string joined;
+    jam::String joined;
 
     for (size_t index { 0 }; index < patternTexts.size(); ++index)
     {
-        if (index > 0) jam::Format::appendUtf8 (joined, Chars::pipe);
+        if (index > 0) jam::Codec::Utf8::appendEncoded (joined, Chars::pipe);
 
-        jam::Format::appendBytes (joined, patternTexts[index]);
+        jam::String::appendBytes (joined, patternTexts[index]);
     }
 
     return joined;
 }
 
-static std::vector<std::string> getPrefilterLiterals (juce::Span<const std::string_view> patternTexts, bool isIgnoreCase)
+static jam::Strings getPrefilterLiterals (juce::Span<const std::string_view> patternTexts, bool isIgnoreCase)
 {
-    std::vector<std::string> literals;
+    jam::Strings literals;
 
     for (const std::string_view patternText : patternTexts)
-        literals.push_back (getFoldedText (patternText, isIgnoreCase));
+        literals.add (getFoldedText (patternText, isIgnoreCase));
 
     return literals;
 }
 
-static std::vector<std::string> getPrefilterLiterals (const std::string& compiledPattern, const jam::RegExp& regExp, bool isIgnoreCase)
+static jam::Strings getPrefilterLiterals (const jam::String& compiledPattern, const jam::RegExp& regExp, bool isIgnoreCase)
 {
-    if (jam::Utf8::isValid (compiledPattern))
+    if (jam::Codec::Utf8::isValid (compiledPattern))
         return regExp.getRequiredLiterals (isIgnoreCase);
 
     return {};
 }
 
-static std::unique_ptr<jam::LiteralSet> getLiteralSet (std::vector<std::string> literals, bool isIgnoreCase)
+static std::unique_ptr<jam::LiteralSet> getLiteralSet (jam::Strings literals, bool isIgnoreCase)
 {
-    if (literals.empty()) return nullptr;
+    if (literals.isEmpty()) return nullptr;
 
     return jam::LiteralSet::create (std::move (literals), isIgnoreCase);
 }
 
-static std::string getCompiledRegexPattern (const std::string& rawPattern,
+static jam::String getCompiledRegexPattern (const jam::String& rawPattern,
                                             bool isIgnoreCase,
                                             bool isExactLine,
                                             bool isWord)
 {
-    std::string compiled;
+    jam::String compiled;
 
     if (isExactLine)
     {
-        jam::Format::appendBytes (compiled, isIgnoreCase ? Id::exactIgnoreCaseRegexPrefix : Id::exactRegexPrefix);
-        jam::Format::appendBytes (compiled, rawPattern);
-        jam::Format::appendBytes (compiled, Id::exactRegexSuffix);
+        jam::String::appendBytes (compiled, isIgnoreCase ? Id::exactIgnoreCaseRegexPrefix : Id::exactRegexPrefix);
+        jam::String::appendBytes (compiled, rawPattern);
+        jam::String::appendBytes (compiled, Id::exactRegexSuffix);
     }
     else if (isIgnoreCase)
     {
-        jam::Format::appendBytes (compiled, Id::ignoreCaseRegexPrefix);
-        jam::Format::appendBytes (compiled, rawPattern);
-        jam::Format::appendBytes (compiled, Id::ignoreCaseRegexSuffix);
+        jam::String::appendBytes (compiled, Id::ignoreCaseRegexPrefix);
+        jam::String::appendBytes (compiled, rawPattern);
+        jam::String::appendBytes (compiled, Id::ignoreCaseRegexSuffix);
     }
     else
     {
-        jam::Format::appendBytes (compiled, rawPattern);
+        jam::String::appendBytes (compiled, rawPattern);
     }
 
     if (not isWord)
         return compiled;
 
-    std::string wordCompiled;
-    jam::Format::appendBytes (wordCompiled, Id::wordRegexPrefix);
-    jam::Format::appendBytes (wordCompiled, compiled);
-    jam::Format::appendBytes (wordCompiled, Id::wordRegexSuffix);
+    jam::String wordCompiled;
+    jam::String::appendBytes (wordCompiled, Id::wordRegexPrefix);
+    jam::String::appendBytes (wordCompiled, compiled);
+    jam::String::appendBytes (wordCompiled, Id::wordRegexSuffix);
     return wordCompiled;
 }
 
@@ -173,7 +174,7 @@ Pattern::Pattern (Access,
                   std::unique_ptr<jam::RegExpProgram> newProgram,
                   size_t newLiteralSize,
                   std::unique_ptr<jam::LiteralSet> newLiteralSet,
-                  std::string newPatternText,
+                  jam::String newPatternText,
                   bool newIsCandidateMatch,
                   bool newIsExactLine,
                   bool newIsWord)
@@ -220,8 +221,8 @@ std::pair<juce::Result, std::unique_ptr<Pattern>> Pattern::create (juce::Span<co
 
     if (validity.failed()) return { validity, nullptr };
 
-    const std::string patternText { getJoinedTexts (patternTexts) };
-    const bool hasCarriageReturn { patternText.find (static_cast<char> (Chars::carriageReturn)) != std::string::npos };
+    const jam::String patternText { getJoinedTexts (patternTexts) };
+    const bool hasCarriageReturn { patternText.indexOf (static_cast<char> (Chars::carriageReturn)) >= 0 };
 
     if (patternTexts.size() == 1 and not isRegex)
     {
@@ -229,8 +230,8 @@ std::pair<juce::Result, std::unique_ptr<Pattern>> Pattern::create (juce::Span<co
         return { juce::Result::ok(), std::make_unique<Pattern> (Access {}, nullptr, nullptr, literalSize, getLiteralSet (getPrefilterLiterals (patternTexts, isIgnoreCase), isIgnoreCase), patternText, not hasCarriageReturn, isExactLine, isWord) };
     }
 
-    const std::string rawPattern { getRegexSource (patternTexts, isRegex, isIgnoreCase) };
-    const std::string compiledPattern { getCompiledRegexPattern (rawPattern, isIgnoreCase and isRegex, isExactLine, isWord) };
+    const jam::String rawPattern { getRegexSource (patternTexts, isRegex, isIgnoreCase) };
+    const jam::String compiledPattern { getCompiledRegexPattern (rawPattern, isIgnoreCase and isRegex, isExactLine, isWord) };
 
     try
     {

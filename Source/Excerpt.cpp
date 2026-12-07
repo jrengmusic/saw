@@ -8,19 +8,19 @@
 
 static bool isPlainText (std::string_view bytes)
 {
-    return jam::Utf8::isValid (bytes) and not TextDocument::isBinary (bytes);
+    return jam::Codec::Utf8::isValid (bytes) and not TextDocument::isBinary (bytes);
 }
 
-static void appendLine (std::string& output, int lineNumber, std::string_view line)
+static void appendLine (jam::String& output, int lineNumber, std::string_view line)
 {
     constexpr unsigned char hexRadix { 16 };
     constexpr size_t maximumUtf8Length { 4 };
-    jam::Format::appendDecimal (output, lineNumber);
-    jam::Format::appendUtf8 (output, Chars::tab);
+    jam::String::appendDecimal (output, lineNumber);
+    jam::Codec::Utf8::appendEncoded (output, Chars::tab);
 
     if (isPlainText (line))
     {
-        jam::Format::appendBytes (output, line);
+        jam::String::appendBytes (output, line);
     }
     else
     {
@@ -36,27 +36,27 @@ static void appendLine (std::string& output, int lineNumber, std::string_view li
 
             if (length <= maximumLength)
             {
-                jam::Format::appendBytes (output, line.substr (index, length));
+                jam::String::appendBytes (output, line.substr (index, length));
                 index += length;
             }
             else
             {
                 const auto byteValue { static_cast<unsigned char> (line.at (index)) };
-                jam::Format::appendBytes (output, jam::Strings::getView (Id::hexEscapePrefix.toString()));
+                jam::String::appendBytes (output, Id::hexEscapePrefix.toStringView());
 
                 if (byteValue < hexRadix)
-                    jam::Format::appendUtf8 (output, Chars::zero);
+                    jam::Codec::Utf8::appendEncoded (output, Chars::zero);
 
-                jam::Format::appendHex (output, byteValue);
+                jam::Codec::Hex::appendEncoded (output, byteValue);
                 ++index;
             }
         }
     }
 
-    jam::Format::appendUtf8 (output, Chars::newline);
+    jam::Codec::Utf8::appendEncoded (output, Chars::newline);
 }
 
-static void appendBlock (std::string& output,
+static void appendBlock (jam::String& output,
                          const TextDocument& document,
                          std::string_view path,
                          int targetNumber,
@@ -66,20 +66,20 @@ static void appendBlock (std::string& output,
     constexpr int blockHashLength { 16 };
     const auto blockBytes { document.getLineBytes (juce::Range<int> { startLine, endLine + 1 }) };
     const std::string_view escapedMarker { isPlainText (blockBytes) ? std::string_view {} : std::string_view { text::Diagnostics::excerptEscaped } };
-    jam::Format::appendBytes (output, text::Formats::excerptHeader);
-    jam::Format::appendDecimal (output, targetNumber);
-    jam::Format::appendUtf8 (output, Chars::space);
-    jam::Format::appendBytes (output, path);
-    jam::Format::appendUtf8 (output, Chars::colon);
-    jam::Format::appendDecimal (output, startLine);
-    jam::Format::appendUtf8 (output, Chars::dash);
-    jam::Format::appendDecimal (output, endLine);
-    jam::Format::appendBytes (output, text::Formats::excerptOf);
-    jam::Format::appendDecimal (output, document.getNumLines());
-    jam::Format::appendBytes (output, text::Formats::excerptHash);
-    jam::Format::appendBytes (output, jam::Strings::getView (TextDocument::getContentHash (blockBytes).substring (0, blockHashLength)));
-    jam::Format::appendBytes (output, escapedMarker);
-    jam::Format::appendUtf8 (output, Chars::newline);
+    jam::String::appendBytes (output, text::Formats::excerptHeader);
+    jam::String::appendDecimal (output, targetNumber);
+    jam::Codec::Utf8::appendEncoded (output, Chars::space);
+    jam::String::appendBytes (output, path);
+    jam::Codec::Utf8::appendEncoded (output, Chars::colon);
+    jam::String::appendDecimal (output, startLine);
+    jam::Codec::Utf8::appendEncoded (output, Chars::dash);
+    jam::String::appendDecimal (output, endLine);
+    jam::String::appendBytes (output, text::Formats::excerptOf);
+    jam::String::appendDecimal (output, document.getNumLines());
+    jam::String::appendBytes (output, text::Formats::excerptHash);
+    jam::String::appendBytes (output, TextDocument::getContentHash (blockBytes).substring (0, blockHashLength));
+    jam::String::appendBytes (output, escapedMarker);
+    jam::Codec::Utf8::appendEncoded (output, Chars::newline);
 
     for (int lineNumber { startLine }; lineNumber <= endLine; ++lineNumber)
         appendLine (output, lineNumber, document.getLine (lineNumber));
@@ -87,14 +87,14 @@ static void appendBlock (std::string& output,
 
 static std::pair<bool, Stdio::Documents> getStateBlock (int targetNumber, std::string_view path, std::string_view state)
 {
-    std::string output;
-    jam::Format::appendBytes (output, text::Formats::excerptHeader);
-    jam::Format::appendDecimal (output, targetNumber);
-    jam::Format::appendUtf8 (output, Chars::space);
-    jam::Format::appendBytes (output, path);
-    jam::Format::appendUtf8 (output, Chars::space);
-    jam::Format::appendBytes (output, state);
-    jam::Format::appendUtf8 (output, Chars::newline);
+    jam::String output;
+    jam::String::appendBytes (output, text::Formats::excerptHeader);
+    jam::String::appendDecimal (output, targetNumber);
+    jam::Codec::Utf8::appendEncoded (output, Chars::space);
+    jam::String::appendBytes (output, path);
+    jam::Codec::Utf8::appendEncoded (output, Chars::space);
+    jam::String::appendBytes (output, state);
+    jam::Codec::Utf8::appendEncoded (output, Chars::newline);
     return { false, Stdio::getDocuments (std::move (output)) };
 }
 
@@ -134,8 +134,8 @@ static std::pair<bool, Stdio::Documents> getLiteralBlock (int targetNumber,
     const std::string_view bytes { document.getBytes() };
     const int numLines { document.getNumLines() };
     const int contextSpan { std::min (contextLines, numLines) };
-    const auto literalSet { literal.empty() ? nullptr : jam::LiteralSet::create (std::vector<std::string> { std::string { literal } }, false) };
-    std::string output;
+    const auto literalSet { literal.empty() ? nullptr : jam::LiteralSet::create (jam::Strings { literal }, false) };
+    jam::String output;
     int pendingStart { 0 };
     int pendingEnd { 0 };
     size_t matchOffset { literalSet == nullptr ? bytes.size() : literalSet->findNext (bytes, 0) };
@@ -238,7 +238,7 @@ static std::pair<bool, Stdio::Documents> getRangeBlock (int targetNumber, std::s
     if (firstLine > numLines)
         return getStateBlock (targetNumber, path, text::Diagnostics::excerptOutOfRange);
 
-    std::string output;
+    jam::String output;
     appendBlock (output, document, path, targetNumber, firstLine, std::min (lastLine, numLines));
     return { true, Stdio::getDocuments (std::move (output)) };
 }
@@ -308,14 +308,14 @@ static Stdio::Output getOutput (juce::Span<const std::string_view> targets, int 
             ++foundCount;
     }
 
-    std::string receipt;
-    jam::Format::appendBytes (receipt, text::Formats::excerptReceipt);
-    jam::Format::appendDecimal (receipt, targetCount);
-    jam::Format::appendBytes (receipt, text::Formats::excerptTargets);
-    jam::Format::appendDecimal (receipt, foundCount);
-    jam::Format::appendBytes (receipt, text::Formats::excerptFound);
-    jam::Format::appendDecimal (receipt, targetCount - foundCount);
-    jam::Format::appendBytes (receipt, text::Formats::excerptMissing);
+    jam::String receipt;
+    jam::String::appendBytes (receipt, text::Formats::excerptReceipt);
+    jam::String::appendDecimal (receipt, targetCount);
+    jam::String::appendBytes (receipt, text::Formats::excerptTargets);
+    jam::String::appendDecimal (receipt, foundCount);
+    jam::String::appendBytes (receipt, text::Formats::excerptFound);
+    jam::String::appendDecimal (receipt, targetCount - foundCount);
+    jam::String::appendBytes (receipt, text::Formats::excerptMissing);
 
     Stdio::Documents documents (Stdio::getDocuments (std::move (receipt)));
 

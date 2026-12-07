@@ -34,7 +34,7 @@ static std::tuple<jam::Strings, jam::Array<juce::File>, jam::Array<jam::Array<in
     jam::Strings groupDisplayPaths;
     jam::Array<juce::File> groupFiles;
     jam::Array<jam::Array<int>> groupEntryIndices;
-    jam::HashMap<std::string_view, int> groupIndexByCanonicalPath;
+    jam::HashMap<jam::String, int> groupIndexByCanonicalPath;
     jam::HashMap<std::string_view, int> groupIndexByPath;
 
     for (int entryIndex { 0 }; entryIndex < entryTokens.size(); ++entryIndex)
@@ -48,7 +48,7 @@ static std::tuple<jam::Strings, jam::Array<juce::File>, jam::Array<jam::Array<in
         if (isPathInserted)
         {
             auto targetFile { Paths::getLinkedTarget (filePath) };
-            const auto [groupEntry, isInserted] { groupIndexByCanonicalPath.try_emplace (jam::Strings::getView (targetFile.getFullPathName()), groupFiles.size()) };
+            const auto [groupEntry, isInserted] { groupIndexByCanonicalPath.try_emplace (jam::String { targetFile.getFullPathName() }, groupFiles.size()) };
 
             if (isInserted)
             {
@@ -67,7 +67,7 @@ static std::tuple<jam::Strings, jam::Array<juce::File>, jam::Array<jam::Array<in
     return { std::move (groupDisplayPaths), std::move (groupFiles), std::move (groupEntryIndices) };
 }
 
-static std::tuple<int, int, std::optional<std::string_view>> getDeleteChange (const juce::Identifier&,
+static std::tuple<int, int, std::optional<std::string_view>> getDeleteChange (const jam::Identifier&,
                                                                               const jam::JsonDocument& jsonDoc,
                                                                               const jam::Document::Element& entry,
                                                                               std::string_view)
@@ -75,7 +75,7 @@ static std::tuple<int, int, std::optional<std::string_view>> getDeleteChange (co
     return LineDiff::getDeletion (PatchValidator::getEntryLineRange (jsonDoc, entry));
 }
 
-static std::tuple<int, int, std::optional<std::string_view>> getReplaceChange (const juce::Identifier&,
+static std::tuple<int, int, std::optional<std::string_view>> getReplaceChange (const jam::Identifier&,
                                                                                const jam::JsonDocument& jsonDoc,
                                                                                const jam::Document::Element& entry,
                                                                                std::string_view text)
@@ -83,18 +83,18 @@ static std::tuple<int, int, std::optional<std::string_view>> getReplaceChange (c
     return LineDiff::getReplacement (PatchValidator::getEntryLineRange (jsonDoc, entry), LineDiff::getTextWithoutSingleTrailingNewline (text));
 }
 
-static std::tuple<int, int, std::optional<std::string_view>> getInsertChange (const juce::Identifier& key,
+static std::tuple<int, int, std::optional<std::string_view>> getInsertChange (const jam::Identifier& key,
                                                                               const jam::JsonDocument& jsonDoc,
                                                                               const jam::Document::Element& entry,
                                                                               std::string_view text)
 {
-    static const juce::Identifier insertBeforeKey { jam::Strings::fromView (Id::insertBefore) };
+    static const jam::Identifier insertBeforeKey { Id::insertBefore };
     const int line { PatchValidator::getIntMember (jsonDoc, entry, jam::Strings::getView (key.toString())) };
     const int changeStart { key == insertBeforeKey ? line - 1 : line };
     return LineDiff::getInsertion (changeStart, LineDiff::getTextWithoutSingleTrailingNewline (text));
 }
 
-static const jam::Function::Map<juce::Identifier,
+static const jam::Function::Map<jam::Identifier,
                                 jam::Function::pointerCapacity,
                                 std::tuple<int, int, std::optional<std::string_view>> (const jam::JsonDocument&, const jam::Document::Element&, std::string_view)>&
 getEntryChanges()
@@ -102,13 +102,13 @@ getEntryChanges()
     static const auto entryChanges (
         []
         {
-            jam::Function::Map<juce::Identifier,
+            jam::Function::Map<jam::Identifier,
                                jam::Function::pointerCapacity,
                                std::tuple<int, int, std::optional<std::string_view>> (const jam::JsonDocument&, const jam::Document::Element&, std::string_view)> entryChanges;
-            entryChanges.add (juce::Identifier (jam::Strings::fromView (Id::deletion)), &getDeleteChange);
-            entryChanges.add (juce::Identifier (jam::Strings::fromView (Id::startLine)), &getReplaceChange);
-            entryChanges.add (juce::Identifier (jam::Strings::fromView (Id::insertBefore)), &getInsertChange);
-            entryChanges.add (juce::Identifier (jam::Strings::fromView (Id::insertAfter)), &getInsertChange);
+            entryChanges.add (jam::Identifier { Id::deletion }, &getDeleteChange);
+            entryChanges.add (jam::Identifier { Id::startLine }, &getReplaceChange);
+            entryChanges.add (jam::Identifier { Id::insertBefore }, &getInsertChange);
+            entryChanges.add (jam::Identifier { Id::insertAfter }, &getInsertChange);
             return entryChanges;
         }());
 
@@ -136,9 +136,9 @@ static int getColumnLineNumber (const jam::JsonDocument& jsonDoc, const jam::Doc
     return PatchValidator::getIntMember (jsonDoc, entry, jam::Strings::getView (Id::line.toString()));
 }
 
-static const juce::Identifier& getStartColKey()
+static const jam::Identifier& getStartColKey()
 {
-    static const juce::Identifier startColKey { jam::Strings::fromView (Id::startCol) };
+    static const jam::Identifier startColKey { Id::startCol };
     return startColKey;
 }
 
@@ -163,7 +163,7 @@ static int getColumnGroupEnd (const jam::JsonDocument& jsonDoc,
     return groupEnd;
 }
 
-static void setColumnLineText (std::string& lineText,
+static void setColumnLineText (jam::String& lineText,
                                const jam::JsonDocument& jsonDoc,
                                const jam::Document::Element& rootArray,
                                const jam::Document::Tokens& entryTokens,
@@ -180,12 +180,12 @@ static void setColumnLineText (std::string& lineText,
         const auto startCol { static_cast<size_t> (PatchValidator::getIntMember (jsonDoc, entry, Id::startCol)) };
         const auto endCol { static_cast<size_t> (PatchValidator::getIntMember (jsonDoc, entry, Id::endCol)) };
         const auto replacement { jsonDoc.getString (jsonDoc.get (entry, jam::Strings::getView (Id::text.toString()))) };
-        jam::Format::appendBytes (lineText, line.substr (cursor, startCol - cursor));
-        jam::Format::appendBytes (lineText, replacement);
+        jam::String::appendBytes (lineText, line.substr (cursor, startCol - cursor));
+        jam::String::appendBytes (lineText, replacement);
         cursor = endCol;
     }
 
-    jam::Format::appendBytes (lineText, line.substr (cursor));
+    jam::String::appendBytes (lineText, line.substr (cursor));
 }
 
 static std::tuple<int, int, int> getEntryOrder (const jam::JsonDocument& jsonDoc, const jam::Document::Element& entry)
@@ -233,7 +233,7 @@ static juce::Result addTargetFile (Transaction& transaction,
     const TextDocument& targetDocument { *targetDoc };
     LineDiff diff (targetDocument, [&jsonDoc, &rootArray, &entryTokens, &sortedIndices, &targetDocument] (const auto& addChange)
     {
-        std::string lineText;
+        jam::String lineText;
         int position { 0 };
 
         while (position < sortedIndices.size())

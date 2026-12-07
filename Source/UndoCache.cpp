@@ -9,9 +9,9 @@
 
 static constexpr int hashesPerFile { 2 };
 
-static juce::String getRecordName (std::string_view transactionId)
+static jam::String getRecordName (std::string_view transactionId)
 {
-    return jam::Strings::fromView (transactionId) + jam::Strings::fromView (Id::recordSuffix);
+    return jam::String { transactionId } + Id::recordSuffix;
 }
 
 static jam::Strings getSortedIds (const juce::File& directory)
@@ -119,30 +119,30 @@ static void appendFileEntries (juce::OutputStream& entries,
     }
 }
 
-static void appendTwoDigits (std::string& text, int value)
+static void appendTwoDigits (jam::String& text, int value)
 {
     static constexpr int firstTwoDigitValue { 10 };
 
     if (value < firstTwoDigitValue)
-        jam::Format::appendUtf8 (text, Chars::zero);
+        jam::Codec::Utf8::appendEncoded (text, Chars::zero);
 
-    jam::Format::appendDecimal (text, value);
+    jam::String::appendDecimal (text, value);
 }
 
-static std::string getUtcText (const std::tm& utc, std::string_view dateSeparator, std::string_view timeSeparator)
+static jam::String getUtcText (const std::tm& utc, std::string_view dateSeparator, std::string_view timeSeparator)
 {
     static constexpr int firstYear { 1900 };
-    std::string text;
-    jam::Format::appendDecimal (text, utc.tm_year + firstYear);
-    jam::Format::appendBytes (text, dateSeparator);
+    jam::String text;
+    jam::String::appendDecimal (text, utc.tm_year + firstYear);
+    jam::String::appendBytes (text, dateSeparator);
     appendTwoDigits (text, utc.tm_mon + 1);
-    jam::Format::appendBytes (text, dateSeparator);
+    jam::String::appendBytes (text, dateSeparator);
     appendTwoDigits (text, utc.tm_mday);
-    jam::Format::appendUtf8 (text, Chars::upperT);
+    jam::Codec::Utf8::appendEncoded (text, Chars::upperT);
     appendTwoDigits (text, utc.tm_hour);
-    jam::Format::appendBytes (text, timeSeparator);
+    jam::String::appendBytes (text, timeSeparator);
     appendTwoDigits (text, utc.tm_min);
-    jam::Format::appendBytes (text, timeSeparator);
+    jam::String::appendBytes (text, timeSeparator);
     appendTwoDigits (text, utc.tm_sec);
     return text;
 }
@@ -260,11 +260,11 @@ static bool isValidTransactionDocument (const jam::JsonDocument& doc,
 
 static std::pair<juce::Result, std::unique_ptr<jam::JsonDocument>> getCorruptResult (std::string_view transactionId)
 {
-    const juce::String recordName { getRecordName (transactionId) };
+    const jam::String recordName { getRecordName (transactionId) };
     return { Stdio::fail (text::Diagnostics::failUndoCorrupt,
                           transactionId,
                           jam::Strings::getView (Id::diagnosticSeparator),
-                          jam::Strings::getView (recordName)),
+                          recordName),
              nullptr };
 }
 
@@ -285,7 +285,7 @@ static juce::File getPendingDirectory()
 
 static juce::File getPendingFile (std::string_view transactionId)
 {
-    return getPendingDirectory().getChildFile (getRecordName (transactionId));
+    return getPendingDirectory().getChildFile (getRecordName (transactionId).toJuceString());
 }
 
 juce::File UndoCache::getBlobDirectory()
@@ -300,19 +300,22 @@ static juce::File getRecordFile (std::string_view transactionId)
     if (pendingFile.getSize() > 0)
         return pendingFile;
 
-    return getDirectory().getChildFile (getRecordName (transactionId));
+    return getDirectory().getChildFile (getRecordName (transactionId).toJuceString());
 }
 
 juce::File UndoCache::getBlobFile (std::string_view transactionId, int index)
 {
-    juce::String blobName;
-    blobName << jam::Strings::fromView (transactionId) << juce::String::charToString (Chars::dash) << index << jam::Strings::fromView (Id::blobSuffix);
-    return getBlobDirectory().getChildFile (blobName);
+    jam::String blobName;
+    jam::String::appendBytes (blobName, transactionId);
+    jam::Codec::Utf8::appendEncoded (blobName, Chars::dash);
+    jam::String::appendDecimal (blobName, index);
+    jam::String::appendBytes (blobName, Id::blobSuffix);
+    return getBlobDirectory().getChildFile (blobName.toJuceString());
 }
 
 juce::Result UndoCache::publishTransaction (std::string_view transactionId)
 {
-    if (jam::File::moveFileTo (getPendingFile (transactionId), getDirectory().getChildFile (getRecordName (transactionId))))
+    if (jam::File::moveFileTo (getPendingFile (transactionId), getDirectory().getChildFile (getRecordName (transactionId).toJuceString())))
         return juce::Result::ok();
 
     return Stdio::fail (text::Diagnostics::failUndoPending, transactionId, text::Diagnostics::undoPending);
@@ -331,7 +334,7 @@ std::pair<juce::Result, bool> UndoCache::claimTransaction (std::string_view tran
 
     if (*isCreated)
     {
-        if (jam::File::moveFileTo (getDirectory().getChildFile (getRecordName (transactionId)), pendingFile))
+        if (jam::File::moveFileTo (getDirectory().getChildFile (getRecordName (transactionId).toJuceString()), pendingFile))
             return { juce::Result::ok(), true };
 
         juce::ignoreUnused (jam::File::deleteFile (pendingFile));
@@ -344,21 +347,21 @@ std::pair<juce::Result, bool> UndoCache::claimTransaction (std::string_view tran
     return { Stdio::fail (text::Diagnostics::failUndoPending, transactionId, text::Diagnostics::undoPending), false };
 }
 
-static std::pair<juce::Result, std::string> addPendingFile (std::string_view compactPrefix,
+static std::pair<juce::Result, jam::String> addPendingFile (std::string_view compactPrefix,
                                                             int64_t firstSuffix)
 {
     static constexpr size_t suffixHexLength { 6 };
 
     for (auto suffix { firstSuffix }; ; ++suffix)
     {
-        std::string suffixHex;
-        jam::Format::appendHex (suffixHex, static_cast<std::uint64_t> (suffix));
-        std::string txId { compactPrefix };
+        jam::String suffixHex;
+        jam::Codec::Hex::appendEncoded (suffixHex, static_cast<std::uint64_t> (suffix));
+        jam::String txId { compactPrefix };
 
         for (auto padding { suffixHex.size() }; padding < suffixHexLength; ++padding)
-            jam::Format::appendUtf8 (txId, Chars::zero);
+            jam::Codec::Utf8::appendEncoded (txId, Chars::zero);
 
-        jam::Format::appendBytes (txId, suffixHex);
+        jam::String::appendBytes (txId, suffixHex);
         const auto pendingFile { getPendingFile (txId) };
         const auto isCreated { jam::File::createNewFile (pendingFile) };
 
@@ -367,7 +370,7 @@ static std::pair<juce::Result, std::string> addPendingFile (std::string_view com
 
         if (*isCreated)
         {
-            if (not getDirectory().getChildFile (getRecordName (txId)).exists())
+            if (not getDirectory().getChildFile (getRecordName (txId).toJuceString()).exists())
                 return { juce::Result::ok(), txId };
 
             juce::ignoreUnused (jam::File::deleteFile (pendingFile));
@@ -375,7 +378,7 @@ static std::pair<juce::Result, std::string> addPendingFile (std::string_view com
     }
 }
 
-std::pair<juce::Result, std::string> UndoCache::addTransaction (std::string_view commandName,
+std::pair<juce::Result, jam::String> UndoCache::addTransaction (std::string_view commandName,
                                                                 const jam::Array<StagedFile>& stagedFiles,
                                                                 const jam::Array<juce::File>& folders)
 {
@@ -393,10 +396,10 @@ std::pair<juce::Result, std::string> UndoCache::addTransaction (std::string_view
     const auto seconds { microseconds / microsecondsPerSecond };
     const std::time_t time { static_cast<std::time_t> (seconds) };
     const std::tm utc { *std::gmtime (&time) };
-    std::string compactPrefix { getUtcText (utc, {}, {}) };
-    jam::Format::appendUtf8 (compactPrefix, Chars::dash);
-    std::string timestamp { getUtcText (utc, dateSeparator, timeSeparator) };
-    jam::Format::appendUtf8 (timestamp, Chars::upperZ);
+    jam::String compactPrefix { getUtcText (utc, {}, {}) };
+    jam::Codec::Utf8::appendEncoded (compactPrefix, Chars::dash);
+    jam::String timestamp { getUtcText (utc, dateSeparator, timeSeparator) };
+    jam::Codec::Utf8::appendEncoded (timestamp, Chars::upperZ);
     const auto [addStatus, addedId] { addPendingFile (compactPrefix, microseconds % microsecondsPerSecond) };
 
     if (addStatus.failed())
@@ -471,7 +474,7 @@ void UndoCache::applyToTransactions (const std::function<void (std::string_view,
         const auto transactionId { ids.getView (index) };
         const auto [status, document] { getTransactionDocument (transactionId) };
 
-        if (status.wasOk() or getDirectory().getChildFile (getRecordName (transactionId)).existsAsFile())
+        if (status.wasOk() or getDirectory().getChildFile (getRecordName (transactionId).toJuceString()).existsAsFile())
             function (transactionId, status, document.get());
     }
 }
@@ -502,13 +505,13 @@ static void removeBlobs (std::string_view transactionId)
     });
 
     for (int index { 0 }; index < blobNames.size(); ++index)
-        juce::ignoreUnused (jam::File::deleteFile (UndoCache::getBlobDirectory().getChildFile (jam::Strings::fromView (blobNames.getView (index)))));
+        juce::ignoreUnused (jam::File::deleteFile (UndoCache::getBlobDirectory().getChildFile (jam::String { blobNames.getView (index) }.toJuceString())));
 }
 
 void UndoCache::removeTransaction (std::string_view transactionId)
 {
     juce::ignoreUnused (jam::File::deleteFile (getPendingFile (transactionId)));
-    juce::ignoreUnused (jam::File::deleteFile (getDirectory().getChildFile (getRecordName (transactionId))));
+    juce::ignoreUnused (jam::File::deleteFile (getDirectory().getChildFile (getRecordName (transactionId).toJuceString())));
     removeBlobs (transactionId);
 }
 
@@ -523,7 +526,7 @@ void UndoCache::removeOldestTransactions()
     {
         const auto transactionId { ids.getView (index) };
 
-        if (jam::File::deleteFile (directory.getChildFile (getRecordName (transactionId))))
+        if (jam::File::deleteFile (directory.getChildFile (getRecordName (transactionId).toJuceString())))
             removeBlobs (transactionId);
     }
 }

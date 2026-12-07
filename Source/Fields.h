@@ -97,7 +97,7 @@ private:
      *
      *  @return The status, and whether the line was matched and formatted.
      */
-    std::pair<juce::Result, bool> appendFields (std::string& output, jam::Array<std::string_view>& tokens, std::string_view bytes, std::string_view line, int lineNumber, std::string_view displayPath, jam::RegExpAutomaton& automaton) const;
+    std::pair<juce::Result, bool> appendFields (jam::String& output, jam::Array<std::string_view>& tokens, std::string_view bytes, std::string_view line, int lineNumber, std::string_view displayPath, jam::RegExpAutomaton& automaton) const;
 
     /** @brief Splits a line into fields, by the delimiter, or by runs of whitespace when no delimiter is given.
      *
@@ -118,7 +118,7 @@ private:
      *
      *  @return Ok when every selected field was written, otherwise the failure.
      */
-    juce::Result appendFormattedLine (std::string& output, const jam::Array<std::string_view>& tokens, std::string_view displayPath, int lineNumber, std::string_view ending) const;
+    juce::Result appendFormattedLine (jam::String& output, const jam::Array<std::string_view>& tokens, std::string_view displayPath, int lineNumber, std::string_view ending) const;
 
     /** @brief Returns the field at a one-based index, or at a negative index counted from the end.
      *

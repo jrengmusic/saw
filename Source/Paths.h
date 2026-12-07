@@ -9,7 +9,7 @@
 struct Paths
 {
     /** @brief Walked folder state: full path, display prefix, relative path, root display prefix length, and active ignore rules. */
-    using Folder = std::tuple<std::string, std::string, std::string, size_t, std::shared_ptr<const IgnoreRules>>;
+    using Folder = std::tuple<jam::String, jam::String, jam::String, size_t, std::shared_ptr<const IgnoreRules>>;
     /** @brief Kind of directory entry reported during a walk. */
     enum class EntryType { file, directory, symlink };
     /** @brief Entry metadata: byte size, modification time in Unix milliseconds, and POSIX permission bits. */
@@ -17,13 +17,13 @@ struct Paths
     /** @brief One entry slot in a folder listing: display path offset, display path length, entry type, and metadata. */
     using ListedEntry = std::tuple<size_t, size_t, EntryType, Metadata>;
     /** @brief Directory listing: contiguous display-path buffer, entry slots, gitignore presence, and skipped count. */
-    using Listing = std::tuple<std::string, jam::Array<ListedEntry>, bool, int>;
+    using Listing = std::tuple<jam::String, jam::Array<ListedEntry>, bool, int>;
     /** @brief A walked folder paired with its listing, shared by every ListedFile slot in that folder. */
     using ListedFolder = std::pair<Folder, Listing>;
     /** @brief Handle to one entry inside a shared ListedFolder, by slot index. */
     using ListedFile = std::pair<std::shared_ptr<const ListedFolder>, int>;
     /** @brief Explicit command-line file: display path paired with its resolved juce::File. */
-    using NamedFile = std::pair<std::string, juce::File>;
+    using NamedFile = std::pair<jam::String, juce::File>;
     /** @brief One resolved input entry: a walked listing slot, an explicit named file, or standard input. */
     using Entry = std::variant<ListedFile, NamedFile, Input::StandardInput>;
 
@@ -106,7 +106,7 @@ struct Paths
      *
      *  @return The display path.
      */
-    static std::string getDisplayPath (std::string_view rawPath);
+    static jam::String getDisplayPath (std::string_view rawPath);
 
     /** @brief Returns the display path view owned by a ListedFile's shared listing.
      *

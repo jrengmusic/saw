@@ -62,7 +62,7 @@ bool StagedFile::isExisting() const noexcept
     return existing;
 }
 
-void StagedFile::appendUnifiedDiff (std::string& output) const
+void StagedFile::appendUnifiedDiff (jam::String& output) const
 {
     if (const auto* plannedDiff { std::get_if<LineDiff> (&plannedContent) })
     {

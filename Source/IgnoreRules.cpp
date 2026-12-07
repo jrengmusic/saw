@@ -22,7 +22,7 @@ static int getTrailingBackslashCount (std::string_view text, size_t endIndex) no
     return count;
 }
 
-static void appendConfigQuotedEscape (std::string& decoded, char escaped)
+static void appendConfigQuotedEscape (jam::String& decoded, char escaped)
 {
     static const jam::HashMap<char, char> configEscapes
     {
@@ -34,10 +34,10 @@ static void appendConfigQuotedEscape (std::string& decoded, char escaped)
     };
 
     const char decodedByte { configEscapes.contains (escaped) ? configEscapes.at (escaped) : escaped };
-    jam::Format::appendByte (decoded, decodedByte);
+    jam::String::appendByte (decoded, decodedByte);
 }
 
-static size_t appendQuotedConfigSegment (std::string& decoded, std::string_view raw, size_t index)
+static size_t appendQuotedConfigSegment (jam::String& decoded, std::string_view raw, size_t index)
 {
     ++index;
 
@@ -53,7 +53,7 @@ static size_t appendQuotedConfigSegment (std::string& decoded, std::string_view 
         }
         else
         {
-            jam::Format::appendByte (decoded, current);
+            jam::String::appendByte (decoded, current);
         }
     }
 
@@ -63,9 +63,9 @@ static size_t appendQuotedConfigSegment (std::string& decoded, std::string_view 
     return index;
 }
 
-static std::string getConfigValue (std::string_view raw)
+static jam::String getConfigValue (std::string_view raw)
 {
-    std::string decoded;
+    jam::String decoded;
     size_t index { 0 };
 
     while (index < raw.size() and jam::Document::isWhitespace (static_cast<unsigned char> (raw.at (index))))
@@ -87,7 +87,7 @@ static std::string getConfigValue (std::string_view raw)
         }
         else
         {
-            jam::Format::appendByte (decoded, current);
+            jam::String::appendByte (decoded, current);
             ++index;
 
             if (not jam::Document::isWhitespace (static_cast<unsigned char> (current)))
@@ -110,33 +110,33 @@ static bool isNamedSectionHeader (std::string_view trimmed, std::string_view sec
 
     if (closePos != std::string_view::npos)
     {
-        const auto headerName { jam::Format::trim (trimmed.substr (1, closePos - 1)) };
-        return jam::Strings::fromView (headerName).compareIgnoreCase (jam::Strings::fromView (sectionName)) == 0;
+        const auto headerName { jam::String { trimmed.substr (1, closePos - 1) }.trim() };
+        return headerName.compareIgnoreCase (sectionName) == 0;
     }
 
     return false;
 }
 
-static std::optional<std::string> getEntryValueFromLine (std::string_view trimmed, std::string_view keyName)
+static std::optional<jam::String> getEntryValueFromLine (std::string_view trimmed, std::string_view keyName)
 {
     const auto equalsPos { trimmed.find (static_cast<char> (Chars::equals)) };
 
     if (equalsPos != std::string_view::npos)
     {
-        const auto key { jam::Format::trim (trimmed.substr (0, equalsPos)) };
+        const auto key { jam::String { trimmed.substr (0, equalsPos) }.trim() };
 
-        if (jam::Strings::fromView (key).compareIgnoreCase (jam::Strings::fromView (keyName)) == 0)
+        if (key.compareIgnoreCase (keyName) == 0)
             return getConfigValue (trimmed.substr (equalsPos + 1));
     }
 
     return std::nullopt;
 }
 
-static std::string getEntryValue (const TextDocument& document, std::string_view sectionName, std::string_view keyName)
+static jam::String getEntryValue (const TextDocument& document, std::string_view sectionName, std::string_view keyName)
 {
-    std::string foundValue;
+    jam::String foundValue;
     bool inSection { false };
-    std::string logicalLine;
+    jam::String logicalLine;
     const auto numLines { document.getNumLines() };
 
     for (int lineNumber { 1 }; lineNumber <= numLines; ++lineNumber)
@@ -146,12 +146,12 @@ static std::string getEntryValue (const TextDocument& document, std::string_view
 
         if (isContinuation and lineNumber < numLines)
         {
-            jam::Format::appendBytes (logicalLine, rawLine.substr (0, rawLine.size() - 1));
+            jam::String::appendBytes (logicalLine, rawLine.substr (0, rawLine.size() - 1));
         }
         else
         {
-            jam::Format::appendBytes (logicalLine, rawLine);
-            const auto trimmed { jam::Format::trim (logicalLine) };
+            jam::String::appendBytes (logicalLine, rawLine);
+            const auto trimmed { logicalLine.trim() };
 
             if (isSectionHeader (trimmed))
                 inSection = isNamedSectionHeader (trimmed, sectionName);
@@ -171,9 +171,9 @@ static juce::File getXdgFile (std::string_view xdgHome,
                               std::string_view defaultRelativePath)
 {
     if (not xdgHome.empty())
-        return juce::File (jam::Strings::fromView (xdgHome)).getChildFile (jam::Strings::fromView (xdgRelativePath));
+        return juce::File (jam::String { xdgHome }.toJuceString()).getChildFile (jam::String { xdgRelativePath }.toJuceString());
 
-    return homeDir.getChildFile (jam::Strings::fromView (defaultRelativePath));
+    return homeDir.getChildFile (jam::String { defaultRelativePath }.toJuceString());
 }
 
 static std::optional<std::string_view> getTrimmedPattern (std::string_view rawLine) noexcept
@@ -249,7 +249,7 @@ static std::string_view getDoubleStarStripped (std::string_view pattern) noexcep
     return pattern;
 }
 
-static size_t appendClassToken (std::string& regex, std::string_view pattern, size_t index)
+static size_t appendClassToken (jam::String& regex, std::string_view pattern, size_t index)
 {
     static constexpr std::string_view classMetacharacters { "\\]-^[" };
     static constexpr std::string_view posixClassOpen { "[:" };
@@ -265,44 +265,44 @@ static size_t appendClassToken (std::string& regex, std::string_view pattern, si
         index += 2;
 
         if (classMetacharacters.find (nextChar) != std::string_view::npos)
-            jam::Format::appendUtf8 (regex, Chars::backslash);
+            jam::Codec::Utf8::appendEncoded (regex, Chars::backslash);
 
-        jam::Format::appendByte (regex, nextChar);
+        jam::String::appendByte (regex, nextChar);
     }
     else if (isPosixClass)
     {
-        jam::Format::appendBytes (regex, pattern.substr (index, closePosition + 1 - index));
+        jam::String::appendBytes (regex, pattern.substr (index, closePosition + 1 - index));
         index = closePosition + 1;
     }
     else
     {
-        jam::Format::appendByte (regex, pattern.at (index));
+        jam::String::appendByte (regex, pattern.at (index));
         ++index;
     }
 
     return index;
 }
 
-static size_t appendCharacterClass (std::string& regex, std::string_view pattern, size_t index)
+static size_t appendCharacterClass (jam::String& regex, std::string_view pattern, size_t index)
 {
     static constexpr std::string_view separatorLookahead { "(?!/)" };
     static constexpr std::string_view escapedCloseBracket { "\\]" };
 
     ++index;
-    jam::Format::appendBytes (regex, separatorLookahead);
-    jam::Format::appendUtf8 (regex, Chars::openBracket);
+    jam::String::appendBytes (regex, separatorLookahead);
+    jam::Codec::Utf8::appendEncoded (regex, Chars::openBracket);
 
     if (index < pattern.size()
         and (pattern.at (index) == static_cast<char> (Chars::exclamation)
              or pattern.at (index) == static_cast<char> (Chars::caret)))
     {
-        jam::Format::appendUtf8 (regex, Chars::caret);
+        jam::Codec::Utf8::appendEncoded (regex, Chars::caret);
         ++index;
     }
 
     if (index < pattern.size() and pattern.at (index) == static_cast<char> (Chars::closeBracket))
     {
-        jam::Format::appendBytes (regex, escapedCloseBracket);
+        jam::String::appendBytes (regex, escapedCloseBracket);
         ++index;
     }
 
@@ -311,7 +311,7 @@ static size_t appendCharacterClass (std::string& regex, std::string_view pattern
 
     if (index < pattern.size() and pattern.at (index) == static_cast<char> (Chars::closeBracket))
     {
-        jam::Format::appendUtf8 (regex, Chars::closeBracket);
+        jam::Codec::Utf8::appendEncoded (regex, Chars::closeBracket);
         ++index;
     }
 
@@ -324,7 +324,7 @@ static bool isDoubleStarToken (std::string_view pattern, size_t index) noexcept
            or (index + trailingDoubleStar.size() == pattern.size() and pattern.compare (index, trailingDoubleStar.size(), trailingDoubleStar) == 0);
 }
 
-static size_t appendDoubleStar (std::string& regex, std::string_view pattern, size_t index)
+static size_t appendDoubleStar (jam::String& regex, std::string_view pattern, size_t index)
 {
     static constexpr std::string_view innerDoubleStarRegex { "(?:/|/.*/)" };
     static constexpr std::string_view trailingDoubleStarRegex { "/.*" };
@@ -333,13 +333,13 @@ static size_t appendDoubleStar (std::string& regex, std::string_view pattern, si
 
     if (pattern.compare (index, innerDoubleStar.size(), innerDoubleStar) == 0)
     {
-        jam::Format::appendBytes (regex, innerDoubleStarRegex);
+        jam::String::appendBytes (regex, innerDoubleStarRegex);
         index += innerDoubleStar.size();
         index = pattern.size() - getDoubleStarStripped (pattern.substr (index)).size();
     }
     else
     {
-        jam::Format::appendBytes (regex, trailingDoubleStarRegex);
+        jam::String::appendBytes (regex, trailingDoubleStarRegex);
         index += trailingDoubleStar.size();
     }
 
@@ -354,7 +354,7 @@ static bool isSpecialGlobToken (std::string_view pattern, size_t index) noexcept
            or current == static_cast<char> (Chars::asterisk);
 }
 
-static size_t appendSpecialGlob (std::string& regex, std::string_view pattern, size_t index)
+static size_t appendSpecialGlob (jam::String& regex, std::string_view pattern, size_t index)
 {
     assert (isSpecialGlobToken (pattern, index));
     const auto current { pattern.at (index) };
@@ -373,13 +373,13 @@ static size_t appendSpecialGlob (std::string& regex, std::string_view pattern, s
         while (index < pattern.size() and pattern.at (index) == static_cast<char> (Chars::asterisk))
             ++index;
 
-        jam::Format::appendBytes (regex, segmentRegex);
+        jam::String::appendBytes (regex, segmentRegex);
     }
 
     return index;
 }
 
-static size_t appendGlobStep (std::string& regex, std::string_view pattern, size_t index)
+static size_t appendGlobStep (jam::String& regex, std::string_view pattern, size_t index)
 {
     if (isDoubleStarToken (pattern, index))
     {
@@ -394,21 +394,21 @@ static size_t appendGlobStep (std::string& regex, std::string_view pattern, size
     const auto current { pattern.at (index) };
 
     if (current == static_cast<char> (Chars::question))
-        jam::Format::appendBytes (regex, segmentCharacterRegex);
+        jam::String::appendBytes (regex, segmentCharacterRegex);
     else
         jam::RegExp::appendEscaped (regex, current);
 
     return index + 1;
 }
 
-static std::string getPrefixWithSlash (std::string_view basePrefix)
+static jam::String getPrefixWithSlash (std::string_view basePrefix)
 {
     if (not basePrefix.empty())
     {
-        std::string result { basePrefix };
+        jam::String result { basePrefix };
 
         if (result.back() != static_cast<char> (Chars::slash))
-            jam::Format::appendUtf8 (result, Chars::slash);
+            jam::Codec::Utf8::appendEncoded (result, Chars::slash);
 
         return result;
     }
@@ -431,7 +431,7 @@ static bool isRuleMatch (const jam::RegExp& regExp, const jam::RegExpProgram* pr
     }
 }
 
-IgnoreRules::IgnoreRules (Access, std::shared_ptr<const IgnoreRules> newParent, const juce::File& newTopLevel, std::string newBasePrefix)
+IgnoreRules::IgnoreRules (Access, std::shared_ptr<const IgnoreRules> newParent, const juce::File& newTopLevel, jam::String newBasePrefix)
     : topLevel (newTopLevel)
     , basePrefix (std::move (newBasePrefix))
     , parent (std::move (newParent))
@@ -477,14 +477,14 @@ std::shared_ptr<const IgnoreRules> IgnoreRules::getChildRules (const std::shared
 std::shared_ptr<const IgnoreRules> IgnoreRules::getLinkedRules (const std::shared_ptr<const IgnoreRules>& parentRules,
                                                                 const juce::File& file,
                                                                 const juce::File& newTopLevel,
-                                                                std::string newBasePrefix)
+                                                                jam::String newBasePrefix)
 {
     auto link { std::make_shared<IgnoreRules> (Access {}, parentRules, newTopLevel, std::move (newBasePrefix)) };
     link->addRulesFromFile (file);
     return link;
 }
 
-std::string IgnoreRules::getRootRelativePrefix (const juce::File& rootDirectory) const
+jam::String IgnoreRules::getRootRelativePrefix (const juce::File& rootDirectory) const
 {
     return getPrefixWithSlash (getRelativePath (rootDirectory));
 }
@@ -581,7 +581,7 @@ juce::File IgnoreRules::getTopLevelDirectory (const juce::File& walkRoot)
 juce::File IgnoreRules::getGlobalExcludesFile()
 {
     const juce::File homeDir { juce::File::getSpecialLocation (juce::File::userHomeDirectory) };
-    const std::string xdgHome { jam::Strings::getView (juce::SystemStats::getEnvironmentVariable (jam::Strings::fromView (Id::xdgConfigHomeVariable), {})) };
+    const jam::String xdgHome { juce::SystemStats::getEnvironmentVariable (jam::String { Id::xdgConfigHomeVariable }.toJuceString(), {}) };
     auto configured { getConfigEntry (getXdgFile (xdgHome,
                                                   homeDir,
                                                   Id::gitConfigRelativePath,
@@ -590,14 +590,14 @@ juce::File IgnoreRules::getGlobalExcludesFile()
                                       Id::excludesFileKey) };
     const auto userConfigured { getConfigEntry (homeDir.getChildFile (Id::userGitConfigFile.data()), Id::coreSection, Id::excludesFileKey) };
 
-    if (not userConfigured.empty())
+    if (userConfigured.isNotEmpty())
         configured = userConfigured;
 
-    if (configured.compare (0, Id::homePrefix.size(), Id::homePrefix) == 0)
-        return homeDir.getChildFile (jam::Strings::fromView (std::string_view { configured }.substr (Id::homePrefix.size())));
+    if (configured.startsWith (Id::homePrefix))
+        return homeDir.getChildFile (jam::String { std::string_view { configured }.substr (Id::homePrefix.size()) }.toJuceString());
 
-    if (not configured.empty())
-        return juce::File::getCurrentWorkingDirectory().getChildFile (jam::Strings::fromView (configured));
+    if (configured.isNotEmpty())
+        return juce::File::getCurrentWorkingDirectory().getChildFile (configured.toJuceString());
 
     return getXdgFile (xdgHome,
                        homeDir,
@@ -605,9 +605,9 @@ juce::File IgnoreRules::getGlobalExcludesFile()
                        Id::defaultGitIgnoreRelativePath);
 }
 
-std::string IgnoreRules::getConfigEntry (const juce::File& configFile, std::string_view sectionName, std::string_view keyName)
+jam::String IgnoreRules::getConfigEntry (const juce::File& configFile, std::string_view sectionName, std::string_view keyName)
 {
-    std::string foundValue;
+    jam::String foundValue;
 
     if (configFile.existsAsFile())
     {
@@ -649,7 +649,7 @@ void IgnoreRules::addRule (std::string_view rawLine)
             {
                 auto& indexes { isExtension ? extensions : (isFloating ? suffixes : relativePaths) };
                 const auto key { isExtension ? extensionText : floatingPattern };
-                const auto [indexEntry, wasInserted] { indexes.try_emplace (std::string { key }) };
+                const auto [indexEntry, wasInserted] { indexes.try_emplace (jam::String { key }) };
                 auto& [indexKey, ruleIndexes] { *indexEntry };
                 juce::ignoreUnused (indexKey, wasInserted);
                 ruleIndexes.add (ruleIndex);
@@ -662,8 +662,8 @@ void IgnoreRules::addRule (std::string_view rawLine)
                     const auto regexText { getTranslatedGlobRegex (finalPattern, isAnchored) };
                     auto compiled { std::make_unique<jam::RegExp> (regexText) };
                     auto program { jam::RegExpProgram::create (*compiled) };
-                    auto literals (jam::Utf8::isValid (regexText) ? compiled->getRequiredLiterals (false) : std::vector<std::string> {});
-                    auto literalSet { literals.empty() ? nullptr : jam::LiteralSet::create (std::move (literals), false) };
+                    auto literals (jam::Codec::Utf8::isValid (regexText) ? compiled->getRequiredLiterals (false) : jam::Strings {});
+                    auto literalSet { literals.isEmpty() ? nullptr : jam::LiteralSet::create (std::move (literals), false) };
                     others.add (ruleIndex);
                     rules.add (Rule { std::move (compiled), std::move (program), std::move (literalSet), isNegated, isDirectoryOnly });
                 }
@@ -675,18 +675,18 @@ void IgnoreRules::addRule (std::string_view rawLine)
     }
 }
 
-std::string IgnoreRules::getTranslatedGlobRegex (std::string_view pattern, bool isAnchored)
+jam::String IgnoreRules::getTranslatedGlobRegex (std::string_view pattern, bool isAnchored)
 {
     static constexpr std::string_view anchoredRegexPrefix { "^" };
     static constexpr std::string_view floatingRegexPrefix { "(?:^|/)" };
     static constexpr std::string_view leadingDoubleStarRegex { "(?:.*/)?" };
 
-    std::string regex { isAnchored ? anchoredRegexPrefix : floatingRegexPrefix };
+    jam::String regex { isAnchored ? anchoredRegexPrefix : floatingRegexPrefix };
     size_t index { 0 };
 
     if (isDoubleStarPrefix (pattern, 0))
     {
-        jam::Format::appendBytes (regex, leadingDoubleStarRegex);
+        jam::String::appendBytes (regex, leadingDoubleStarRegex);
 
         index = pattern.size() - getDoubleStarStripped (pattern).size();
     }
@@ -694,7 +694,7 @@ std::string IgnoreRules::getTranslatedGlobRegex (std::string_view pattern, bool 
     while (index < pattern.size())
         index = appendGlobStep (regex, pattern, index);
 
-    jam::Format::appendUtf8 (regex, Chars::dollarSign);
+    jam::Codec::Utf8::appendEncoded (regex, Chars::dollarSign);
     return regex;
 }
 
@@ -714,7 +714,7 @@ void IgnoreRules::addRulesFromFile (const juce::File& file)
     }
 }
 
-std::string IgnoreRules::getRelativePath (const juce::File& entry) const
+jam::String IgnoreRules::getRelativePath (const juce::File& entry) const
 {
     if (entry == topLevel)
         return {};

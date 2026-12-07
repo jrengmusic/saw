@@ -79,7 +79,7 @@ public:
      *
      *  @param output  The text that receives the unified diff. Nothing is appended when the diff holds no changes.
      */
-    void appendUnifiedDiff (std::string& output) const;
+    void appendUnifiedDiff (jam::String& output) const;
 
     /** @brief Writes the planned bytes, with a swap of the target and its blob when the target can be swapped.
      *

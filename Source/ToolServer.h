@@ -65,10 +65,10 @@ private:
      *  @param document  The parsed request.
      *  @param arguments The arguments object of the request.
      */
-    void runTool (const juce::String& requestId, const jam::JsonDocument& document, const jam::Document::Element& arguments);
+    void runTool (const jam::String& requestId, const jam::JsonDocument& document, const jam::Document::Element& arguments);
 
     /** @brief The MCP server on standard input and output, with the tool table built from the server tool definitions. */
-    jam::ModelContextServer server { std::string { jam::Strings::getView (BinaryData::getString (jam::Strings::fromView (files::serverTools))) }, ProjectInfo::projectName, ProjectInfo::versionString };
+    jam::ModelContextServer server { BinaryData::getString (jam::String { files::serverTools }), ProjectInfo::projectName, ProjectInfo::versionString };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ToolServer)
 };

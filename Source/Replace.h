@@ -106,14 +106,14 @@ private:
      *
      *  @return The result, and the number of matches that were replaced.
      */
-    std::pair<juce::Result, int> appendReplacedLine (std::string& output, std::string_view line) const;
+    std::pair<juce::Result, int> appendReplacedLine (jam::String& output, std::string_view line) const;
 
     /** @brief Appends the replacement of one match: the replacement text, or the replacement tokens with the captured groups.
      *
      *  @param output   The text that receives the replacement.
      *  @param captures The captured groups of the match. Group 0 is the whole match.
      */
-    void appendExpandedReplacement (std::string& output, const Pattern::Captures& captures) const;
+    void appendExpandedReplacement (jam::String& output, const Pattern::Captures& captures) const;
 
     /** @brief The compiled search pattern. */
     std::unique_ptr<Pattern> pattern;

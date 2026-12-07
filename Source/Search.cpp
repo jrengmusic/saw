@@ -9,20 +9,20 @@
 
 static constexpr int initialLineNumber { 1 };
 
-static std::string getFormattedCountOutput (std::string_view displayPath,
+static jam::String getFormattedCountOutput (std::string_view displayPath,
                                             int matchCount,
                                             bool isShowingPathPrefix)
 {
-    std::string output;
+    jam::String output;
 
     if (isShowingPathPrefix)
     {
-        jam::Format::appendBytes (output, displayPath);
-        jam::Format::appendUtf8 (output, Chars::colon);
+        jam::String::appendBytes (output, displayPath);
+        jam::Codec::Utf8::appendEncoded (output, Chars::colon);
     }
 
-    jam::Format::appendDecimal (output, matchCount);
-    jam::Format::appendUtf8 (output, Chars::newline);
+    jam::String::appendDecimal (output, matchCount);
+    jam::Codec::Utf8::appendEncoded (output, Chars::newline);
     return output;
 }
 
@@ -179,7 +179,7 @@ std::tuple<juce::Result, int, Stdio::Documents, size_t> Search::runStream (const
 
             matchCount += chunkMatches;
 
-            if (not chunkOutput.empty())
+            if (chunkOutput.isNotEmpty())
                 documents.add (TextDocument::fromText (std::move (chunkOutput), {}));
 
             if (isNumbered)
@@ -201,7 +201,7 @@ std::tuple<juce::Result, int, Stdio::Documents, size_t> Search::runStream (const
     return { juce::Result::ok(), matchCount, std::move (documents), readSize };
 }
 
-std::tuple<juce::Result, int, std::string, size_t> Search::runLines (std::string_view bytes,
+std::tuple<juce::Result, int, jam::String, size_t> Search::runLines (std::string_view bytes,
                                                                      std::string_view displayPath,
                                                                      const Pattern& pattern,
                                                                      jam::RegExpAutomaton& automaton,
@@ -266,9 +266,9 @@ std::tuple<juce::Result, int, std::string, size_t> Search::runLines (std::string
 
                 if (isFilesWithMatches)
                 {
-                    std::string output;
-                    jam::Format::appendBytes (output, displayPath);
-                    jam::Format::appendUtf8 (output, Chars::newline);
+                    jam::String output;
+                    jam::String::appendBytes (output, displayPath);
+                    jam::Codec::Utf8::appendEncoded (output, Chars::newline);
                     return { juce::Result::ok(), 1, std::move (output), lineEnd };
                 }
 
@@ -333,8 +333,8 @@ std::tuple<juce::Result, int, Stdio::Documents> Search::runChunks (std::string_v
     if ((isExplicit or isCount) and hasNul)
         return { TextDocument::getBinaryStatus (displayPath, isExplicit), 0, Stdio::Documents {} };
 
-    jam::Array<std::tuple<juce::Result, int, std::string, size_t>> chunkOutcomes;
-    chunkOutcomes.insertMultiple (0, { juce::Result::ok(), 0, std::string {}, size_t { 0 } }, chunkCount);
+    jam::Array<std::tuple<juce::Result, int, jam::String, size_t>> chunkOutcomes;
+    chunkOutcomes.insertMultiple (0, { juce::Result::ok(), 0, jam::String {}, size_t { 0 } }, chunkCount);
 
     Jobs::run (chunkCount, [this, bytes, displayPath, &pattern, isShowingPathPrefix, &chunkEnds, &firstLineNumbers, &chunkOutcomes] (int index)
     {
@@ -377,7 +377,7 @@ std::tuple<juce::Result, int, Stdio::Documents> Search::runChunks (std::string_v
         auto& [chunkStatus, chunkMatches, chunkOutput, chunkSearchedSize] { chunkOutcomes.at (index) };
         juce::ignoreUnused (chunkStatus, chunkMatches, chunkSearchedSize);
 
-        if (not chunkOutput.empty())
+        if (chunkOutput.isNotEmpty())
             documents.add (TextDocument::fromText (std::move (chunkOutput), {}));
     }
 

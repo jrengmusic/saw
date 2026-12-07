@@ -41,7 +41,7 @@ juce::Result MatchWriter::addMatch (const Pattern& pattern, size_t lineStart, si
 {
     static constexpr size_t initialCapacity { 16 * 1024 };
 
-    if (output.empty())
+    if (output.isEmpty())
         output.reserve (std::min (bytes.size(), initialCapacity));
     const std::string_view line { TextDocument::getLine (bytes, lineStart, newlinePos) };
 
@@ -69,8 +69,8 @@ juce::Result MatchWriter::addMatch (const Pattern& pattern, size_t lineStart, si
 
     if ((beforeContext != 0 or afterContext != 0) and printedUpTo > 0 and firstLeadingStart > printedUpTo)
     {
-        jam::Format::appendBytes (output, Chars::doubleDash);
-        jam::Format::appendUtf8 (output, Chars::newline);
+        jam::String::appendBytes (output, Chars::doubleDash);
+        jam::Codec::Utf8::appendEncoded (output, Chars::newline);
     }
 
     int leadingLineNumber { matchLineNumber - leadingCount };
@@ -88,7 +88,7 @@ juce::Result MatchWriter::addMatch (const Pattern& pattern, size_t lineStart, si
     return juce::Result::ok();
 }
 
-std::string MatchWriter::removeOutput()
+jam::String MatchWriter::removeOutput()
 {
     if (printedUpTo > 0)
         appendTrailingContext (bytes.size());
@@ -110,8 +110,8 @@ void MatchWriter::appendLinePrefix (int lineNumber, std::string_view line, char 
 {
     if (isShowingPathPrefix)
     {
-        jam::Format::appendBytes (output, displayPath);
-        jam::Format::appendUtf8 (output, separator);
+        jam::String::appendBytes (output, displayPath);
+        jam::Codec::Utf8::appendEncoded (output, separator);
     }
 
     TextDocument::appendLinePrefix (output, lineNumber, line, separator, isShowingLineNumber, isShowingHash);
@@ -121,10 +121,10 @@ void MatchWriter::appendFormattedLine (int lineNumber, std::string_view line, ch
 {
     appendLinePrefix (lineNumber, line, separator);
     const std::string_view ending { TextDocument::getLineEnding (bytes, line) };
-    jam::Format::appendBytes (output, std::string_view { line.data(), line.size() + ending.size() });
+    jam::String::appendBytes (output, std::string_view { line.data(), line.size() + ending.size() });
 
     if (ending.empty())
-        jam::Format::appendUtf8 (output, Chars::newline);
+        jam::Codec::Utf8::appendEncoded (output, Chars::newline);
 }
 
 juce::Result MatchWriter::appendOnlyMatches (const Pattern& pattern, int lineNumber, std::string_view line)
@@ -147,8 +147,8 @@ juce::Result MatchWriter::appendOnlyMatches (const Pattern& pattern, int lineNum
         if (not matchText.empty())
         {
             appendLinePrefix (lineNumber, line, static_cast<char> (Chars::colon));
-            jam::Format::appendBytes (output, matchText);
-            jam::Format::appendUtf8 (output, Chars::newline);
+            jam::String::appendBytes (output, matchText);
+            jam::Codec::Utf8::appendEncoded (output, Chars::newline);
         }
 
         offset = matchText.empty() ? jam::RegExp::getNextPosition (line, matchEnd, true) : matchEnd;

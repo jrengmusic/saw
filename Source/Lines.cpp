@@ -50,10 +50,10 @@ static std::pair<juce::Result, juce::Range<int>> getValidatedLineRange (const Ar
     return Arguments::getLineRange (positionals.at (0), arguments.contains (Id::insertAfterOption));
 }
 
-void Lines::appendFormattedLine (std::string& output, int lineNumber, std::string_view line, std::string_view ending) const
+void Lines::appendFormattedLine (jam::String& output, int lineNumber, std::string_view line, std::string_view ending) const
 {
     TextDocument::appendLinePrefix (output, lineNumber, line, static_cast<char> (isShowingHash ? Chars::colon : Chars::tab), isShowingLineNumber, isShowingHash);
-    jam::Format::appendBytes (output, std::string_view { line.data(), line.size() + ending.size() });
+    jam::String::appendBytes (output, std::string_view { line.data(), line.size() + ending.size() });
 }
 
 std::pair<juce::Result, Stdio::Documents> Lines::getOutputDocuments (std::unique_ptr<Input> input,
@@ -84,7 +84,7 @@ std::pair<juce::Result, Stdio::Documents> Lines::getOutputDocuments (std::unique
         return { juce::Result::ok(), std::move (documents) };
     }
 
-    std::string output;
+    jam::String output;
     const size_t readSize { TextDocument::applyToLines (bytes,
                                                         lineRange,
                                                         [this, bytes, &output] (int lineNumber, std::string_view line)
@@ -165,12 +165,12 @@ Stdio::Output Lines::runFiles (juce::Span<const std::string_view> rawPaths, cons
     return Stdio::getOutput (Stdio::exitSuccess, std::move (documents));
 }
 
-static juce::Identifier getActiveMutationOption (const Arguments& arguments)
+static jam::Identifier getActiveMutationOption (const Arguments& arguments)
 {
     for (const auto option : mutateOptions)
     {
         if (arguments.contains (option))
-            return juce::Identifier (option.data());
+            return jam::Identifier (option.data());
     }
 
     return {};
@@ -189,16 +189,16 @@ Lines::Lines (const Arguments& arguments, juce::Range<int> newLineRange, std::un
 {
 }
 
-static const jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, std::tuple<int, int, std::optional<std::string_view>> (juce::Range<int>, std::string_view)>& getLineMutations()
+static const jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, std::tuple<int, int, std::optional<std::string_view>> (juce::Range<int>, std::string_view)>& getLineMutations()
 {
     static const auto lineMutations (
         []
         {
-            jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, std::tuple<int, int, std::optional<std::string_view>> (juce::Range<int>, std::string_view)> mutations;
-            mutations.add (juce::Identifier (Id::deleteOption.data()), [] (const juce::Identifier&, juce::Range<int> range, std::string_view) { return LineDiff::getDeletion (range); });
-            mutations.add (juce::Identifier (Id::replaceOption.data()), [] (const juce::Identifier&, juce::Range<int> range, std::string_view text) { return LineDiff::getReplacement (range, text); });
-            mutations.add (juce::Identifier (Id::insertBeforeOption.data()), [] (const juce::Identifier&, juce::Range<int> range, std::string_view text) { return LineDiff::getInsertion (range.getStart() - 1, text); });
-            mutations.add (juce::Identifier (Id::insertAfterOption.data()), [] (const juce::Identifier&, juce::Range<int> range, std::string_view text) { return LineDiff::getInsertion (range.getStart(), text); });
+            jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, std::tuple<int, int, std::optional<std::string_view>> (juce::Range<int>, std::string_view)> mutations;
+            mutations.add (jam::Identifier (Id::deleteOption.data()), [] (const jam::Identifier&, juce::Range<int> range, std::string_view) { return LineDiff::getDeletion (range); });
+            mutations.add (jam::Identifier (Id::replaceOption.data()), [] (const jam::Identifier&, juce::Range<int> range, std::string_view text) { return LineDiff::getReplacement (range, text); });
+            mutations.add (jam::Identifier (Id::insertBeforeOption.data()), [] (const jam::Identifier&, juce::Range<int> range, std::string_view text) { return LineDiff::getInsertion (range.getStart() - 1, text); });
+            mutations.add (jam::Identifier (Id::insertAfterOption.data()), [] (const jam::Identifier&, juce::Range<int> range, std::string_view text) { return LineDiff::getInsertion (range.getStart(), text); });
             return mutations;
         }());
 
@@ -206,7 +206,7 @@ static const jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity
 }
 
 static juce::Result getMutateModeFlagStatus (const Arguments& arguments,
-                                           const juce::Identifier& activeMutation)
+                                           const jam::Identifier& activeMutation)
 {
     static constexpr std::array readOnlyOptions { Id::lineNumberOption, Id::hashOption, Id::textOption };
 
@@ -216,14 +216,14 @@ static juce::Result getMutateModeFlagStatus (const Arguments& arguments,
             return Stdio::fail (text::Diagnostics::failFlagUnknown, Arguments::getOptionName (option));
     }
 
-    if (activeMutation == juce::Identifier (Id::deleteOption.data()) and arguments.contains (Id::stdinOption))
+    if (activeMutation == jam::Identifier (Id::deleteOption.data()) and arguments.contains (Id::stdinOption))
         return Stdio::fail (text::Diagnostics::failFlagUnknown, Arguments::getOptionName (Id::stdinOption));
 
     return juce::Result::ok();
 }
 
 static juce::Result getMutateValidationStatus (const Arguments& arguments,
-                                               const juce::Identifier& activeMutation)
+                                               const jam::Identifier& activeMutation)
 {
     const auto flagStatus { getMutateModeFlagStatus (arguments, activeMutation) };
 
@@ -236,8 +236,8 @@ static juce::Result getMutateValidationStatus (const Arguments& arguments,
         return Stdio::fail (text::Diagnostics::failUnexpectedArgument, mutationValueView);
 
     const auto& positionals { arguments.getPositionals() };
-    const bool isInsert { activeMutation == juce::Identifier (Id::insertBeforeOption.data())
-                          or activeMutation == juce::Identifier (Id::insertAfterOption.data()) };
+    const bool isInsert { activeMutation == jam::Identifier (Id::insertBeforeOption.data())
+                          or activeMutation == jam::Identifier (Id::insertAfterOption.data()) };
 
     if (isInsert and positionals.at (0).find (static_cast<char> (Chars::colon)) != std::string_view::npos)
         return Stdio::fail (text::Diagnostics::failInsertSingleLine, positionals.at (0));
@@ -252,7 +252,7 @@ std::pair<juce::Result, juce::Range<int>> Lines::getEffectiveMutationRange (cons
 {
     const int numLines { document.getNumLines() };
     const int effectiveEnd { lineRange.getEnd() == Arguments::openRangeEnd ? numLines + 1 : lineRange.getEnd() };
-    const bool isInsertAfter { activeMutation == juce::Identifier (Id::insertAfterOption.data()) };
+    const bool isInsertAfter { activeMutation == jam::Identifier (Id::insertAfterOption.data()) };
     const bool isInBounds { isInsertAfter
                                 ? (lineRange.getStart() >= 0 and lineRange.getStart() <= numLines)
                                 : (numLines > 0
@@ -332,7 +332,7 @@ Stdio::Output Lines::runMutation (const Arguments& arguments) const
 }
 
 static std::tuple<juce::Result, std::unique_ptr<Input>, std::string_view> getPayloadText (const Arguments& arguments,
-                                                                                         const juce::Identifier& activeMutation,
+                                                                                         const jam::Identifier& activeMutation,
                                                                                           const Input::Source& input)
 {
     if (arguments.contains (Id::stdinOption))

@@ -51,22 +51,22 @@ static juce::Result getListArgumentStatus (const Arguments& arguments)
     return juce::Result::ok();
 }
 
-static void appendTransactionSummary (std::string& output, std::string_view txId, const jam::JsonDocument& metaDoc)
+static void appendTransactionSummary (jam::String& output, std::string_view txId, const jam::JsonDocument& metaDoc)
 {
     const auto& rootObject { getRootObject (metaDoc) };
     const auto& filesArray { getFilesArray (metaDoc, rootObject) };
     const auto fileCount { filesArray.get<jam::Document::Tokens> (Id::tokens)->size() };
     const auto timestamp { getMemberString (metaDoc, rootObject, Id::timestamp) };
     const auto command { getMemberString (metaDoc, rootObject, Id::transactionCommand) };
-    jam::Format::appendBytes (output, txId);
-    jam::Format::appendUtf8 (output, Chars::tab);
-    jam::Format::appendBytes (output, timestamp);
-    jam::Format::appendUtf8 (output, Chars::tab);
-    jam::Format::appendDecimal (output, fileCount);
-    jam::Format::appendBytes (output, text::Diagnostics::files);
-    jam::Format::appendUtf8 (output, Chars::tab);
-    jam::Format::appendBytes (output, command);
-    jam::Format::appendUtf8 (output, Chars::newline);
+    jam::String::appendBytes (output, txId);
+    jam::Codec::Utf8::appendEncoded (output, Chars::tab);
+    jam::String::appendBytes (output, timestamp);
+    jam::Codec::Utf8::appendEncoded (output, Chars::tab);
+    jam::String::appendDecimal (output, fileCount);
+    jam::String::appendBytes (output, text::Diagnostics::files);
+    jam::Codec::Utf8::appendEncoded (output, Chars::tab);
+    jam::String::appendBytes (output, command);
+    jam::Codec::Utf8::appendEncoded (output, Chars::newline);
 }
 
 static Stdio::Output runList (const Arguments& arguments)
@@ -77,7 +77,7 @@ static Stdio::Output runList (const Arguments& arguments)
         return Stdio::getFailure (listStatus);
 
     jam::Array<juce::Result> diagnostics;
-    std::string output;
+    jam::String output;
 
     UndoCache::applyToTransactions ([&diagnostics, &output] (std::string_view transactionId, const juce::Result& status, const jam::JsonDocument* document)
     {
@@ -99,7 +99,7 @@ static std::pair<juce::Result, std::string_view> getSelectedTransactionId (const
     if (positionals.size() == 1)
     {
         const std::string_view transactionId { positionals.at (0) };
-        const auto legalFileName { juce::File::createLegalFileName (jam::Strings::fromView (transactionId)) };
+        const auto legalFileName { juce::File::createLegalFileName (jam::String { transactionId }.toJuceString()) };
 
         if (transactionId.empty() or jam::Strings::getView (legalFileName).compare (transactionId) != 0)
             return { Stdio::fail (text::Diagnostics::failUndoUnknown, transactionId), {} };
@@ -177,7 +177,7 @@ static jam::Array<juce::File> getRecordFolders (const jam::JsonDocument& documen
         const auto& folderTokens { *foldersElement->get<jam::Document::Tokens> (Id::tokens) };
 
         for (int index { 0 }; index < folderTokens.size(); ++index)
-            folders.add (juce::File (jam::Strings::fromView (document.getString (folderTokens.at (index)))));
+            folders.add (juce::File (jam::String { document.getString (folderTokens.at (index)) }.toJuceString()));
     }
 
     return folders;
@@ -190,7 +190,7 @@ static std::pair<juce::Result, std::optional<StagedFile>> getVerifiedExistingEnt
     const auto preHash { getMemberString (metaDoc, entryElement, Id::preHash) };
     const auto postHash { getMemberString (metaDoc, entryElement, Id::postHash) };
     const auto isExecutable { getMemberBoolean (metaDoc, entryElement, Id::executable) };
-    const auto targetFile { juce::File::getCurrentWorkingDirectory().getChildFile (jam::Strings::fromView (canonicalPath)) };
+    const auto targetFile { juce::File::getCurrentWorkingDirectory().getChildFile (jam::String { canonicalPath }.toJuceString()) };
     const auto blobFile { UndoCache::getBlobFile (txId, fileIndex) };
     auto [originalStatus, originalDoc] { getVerifiedOriginalDocument (blobFile, targetFile, txId, canonicalPath, preHash, postHash) };
 
@@ -219,7 +219,7 @@ static std::pair<juce::Result, std::optional<StagedFile>> getVerifiedCreatedEntr
     const auto canonicalPath { getMemberString (metaDoc, entryElement, jam::Strings::getView (Id::path.toString())) };
     const auto postHash { getMemberString (metaDoc, entryElement, Id::postHash) };
     const auto isExecutable { getMemberBoolean (metaDoc, entryElement, Id::executable) };
-    const auto targetFile { juce::File::getCurrentWorkingDirectory().getChildFile (jam::Strings::fromView (canonicalPath)) };
+    const auto targetFile { juce::File::getCurrentWorkingDirectory().getChildFile (jam::String { canonicalPath }.toJuceString()) };
     const auto writeStatus { Writer::getWriteStatus (targetFile, canonicalPath) };
 
     if (writeStatus.failed())

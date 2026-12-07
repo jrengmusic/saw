@@ -161,7 +161,7 @@ private:
      *
      *  @return Status result paired with the transaction id. The id is empty when staging or writing failed.
      */
-    std::pair<juce::Result, std::string> commit();
+    std::pair<juce::Result, jam::String> commit();
 
     /** @brief Returns the folders that the new files of the transaction need, and that do not exist yet.
      *
@@ -170,7 +170,7 @@ private:
     jam::Array<juce::File> getMissingFolders() const;
 
     /** @brief Mutating subcommand name, recorded with the undo record on commit. */
-    std::string commandName;
+    jam::String commandName;
 
     /** @brief Files recorded by addTarget, so that a file named twice is edited once. */
     std::set<juce::File> targetFiles;

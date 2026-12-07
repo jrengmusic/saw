@@ -52,7 +52,7 @@ static int getNumberWidth (size_t regularBytes, bool isStream, bool isSingleOutp
     return isStream ? std::max (digitCount, nonRegularMinimumWidth) : digitCount;
 }
 
-static void appendCountLine (std::string& output, const std::tuple<size_t, size_t, size_t>& counts, const std::tuple<bool, bool, bool>& selection, int width, std::string_view name)
+static void appendCountLine (jam::String& output, const std::tuple<size_t, size_t, size_t>& counts, const std::tuple<bool, bool, bool>& selection, int width, std::string_view name)
 {
     const auto& [lineCount, wordCount, byteCount] { counts };
     const auto& [isLines, isWords, isBytes] { selection };
@@ -66,10 +66,14 @@ static void appendCountLine (std::string& output, const std::tuple<size_t, size_
             const std::string_view digitView { digits.data(), static_cast<size_t> (end - digits.data()) };
 
             if (output.size() > lineStart)
-                jam::Format::appendUtf8 (output, Chars::space);
+                jam::Codec::Utf8::appendEncoded (output, Chars::space);
 
-            output.append (static_cast<size_t> (std::max (width - static_cast<int> (digitView.size()), 0)), static_cast<char> (Chars::space));
-            jam::Format::appendBytes (output, digitView);
+            const int padding { std::max (width - static_cast<int> (digitView.size()), 0) };
+
+            for (int spaceIndex { 0 }; spaceIndex < padding; ++spaceIndex)
+                jam::String::appendByte (output, static_cast<char> (Chars::space));
+
+            jam::String::appendBytes (output, digitView);
         }
     } };
     appendField (lineCount, isLines);
@@ -78,11 +82,11 @@ static void appendCountLine (std::string& output, const std::tuple<size_t, size_
 
     if (not name.empty())
     {
-        jam::Format::appendUtf8 (output, Chars::space);
-        jam::Format::appendBytes (output, name);
+        jam::Codec::Utf8::appendEncoded (output, Chars::space);
+        jam::String::appendBytes (output, name);
     }
 
-    jam::Format::appendBytes (output, Stdio::newline);
+    jam::String::appendBytes (output, Stdio::newline);
 }
 
 static Stdio::Output runStandardInput (const Arguments& arguments, const Input::Source& input)
@@ -97,7 +101,7 @@ static Stdio::Output runStandardInput (const Arguments& arguments, const Input::
 
     const auto selection { getSelection (arguments) };
     const auto width { getNumberWidth (0, true, isSingleCount (selection)) };
-    std::string output;
+    jam::String output;
     appendCountLine (output, getCounts (standardInput->getBytes(), selection), selection, width, {});
     return Stdio::getOutput (Stdio::exitSuccess, Stdio::getDocuments (std::move (output)));
 }
@@ -131,7 +135,7 @@ static Stdio::Output runFiles (const Arguments& arguments, juce::Span<const std:
     }
 
     const auto width { getNumberWidth (totalBytes, false, files.size() == 1 and isSingleCount (selection)) };
-    std::string output;
+    jam::String output;
 
     for (int index { 0 }; index < files.size(); ++index)
         appendCountLine (output, fileCounts.at (index), selection, width, Paths::getDisplayPath (files.at (index)));

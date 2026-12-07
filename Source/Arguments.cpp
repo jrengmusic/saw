@@ -66,8 +66,8 @@ std::pair<juce::Result, juce::Range<int>> Arguments::getLineRange (std::string_v
         return { Stdio::fail (text::Diagnostics::failLineRangeInvalid, rangeText), {} };
     }
 
-    const auto preColon { jam::Format::trim (rangeText.substr (0, colonIndex)) };
-    const auto postColon { jam::Format::trim (rangeText.substr (colonIndex + 1)) };
+    const auto preColon { jam::String::trim (rangeText.substr (0, colonIndex)) };
+    const auto postColon { jam::String::trim (rangeText.substr (colonIndex + 1)) };
     const auto hasValidHalves { postColon.find (static_cast<char> (Chars::colon)) == std::string_view::npos
                                 and (not preColon.empty() or not postColon.empty()) };
     const auto [startValid, startLine] { preColon.empty()

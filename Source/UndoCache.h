@@ -58,7 +58,7 @@ struct UndoCache
      *
      *  @return Status result paired with the transaction id. The id is empty when the record cannot be stored.
      */
-    static std::pair<juce::Result, std::string> addTransaction (std::string_view commandName,
+    static std::pair<juce::Result, jam::String> addTransaction (std::string_view commandName,
                                                                 const jam::Array<StagedFile>& stagedFiles,
                                                                 const jam::Array<juce::File>& folders);
 

@@ -27,7 +27,7 @@ static constexpr int firstIndex { 0 };
 
 static size_t getObjectIdLength (const juce::File& commonDirectory)
 {
-    const auto objectFormat { IgnoreRules::getConfigEntry (commonDirectory.getChildFile (Id::config.toString()),
+    const auto objectFormat { IgnoreRules::getConfigEntry (commonDirectory.getChildFile (Id::config.toString().toJuceString()),
                                                            Id::objectFormatSection,
                                                            Id::objectFormatKey) };
 
@@ -159,7 +159,7 @@ static juce::File getTokensLibraryFile()
 template <typename FunctionType>
 static FunctionType getEntryFunction (juce::DynamicLibrary& library, std::string_view entryName)
 {
-    return reinterpret_cast<FunctionType> (library.getFunction (jam::Strings::fromView (entryName)));
+    return reinterpret_cast<FunctionType> (library.getFunction (jam::String { entryName }.toJuceString()));
 }
 
 static bool isPageLibraryReady (juce::DynamicLibrary& pageLibrary)
@@ -176,7 +176,7 @@ static bool hasComponent (const PageOptions& options, PageOptions::Component::va
 static bool isColourOn (const PageOptions& options)
 {
     const bool isAutomatic { options.colourMode == PageOptions::Choice::automatic };
-    const bool hasNoColour { not jam::Strings::getView (juce::SystemStats::getEnvironmentVariable (jam::Strings::fromView (Id::noColourVariable), {})).empty() };
+    const bool hasNoColour { juce::SystemStats::getEnvironmentVariable (jam::String { Id::noColourVariable }.toJuceString(), {}).isNotEmpty() };
     return options.colourMode == PageOptions::Choice::always or (isAutomatic and Stdio::isTerminalOutput() and not hasNoColour);
 }
 
@@ -233,12 +233,12 @@ static bool hasTextTransform (const PageOptions& options)
     return options.isShowingAll or options.isStrippingAnsi or options.isSanitizing;
 }
 
-static std::string getTransformedText (std::string_view text, const PageOptions& options)
+static jam::String getTransformedText (std::string_view text, const PageOptions& options)
 {
     jassert (hasTextTransform (options));
-    std::string visible { options.isShowingAll ? NonPrintable::getVisible (text, options.notation) : std::string {} };
+    jam::String visible { options.isShowingAll ? NonPrintable::getVisible (text, options.notation) : jam::String {} };
     const std::string_view visibleText { options.isShowingAll ? std::string_view { visible } : text };
-    std::string stripped { options.isStrippingAnsi ? NonPrintable::getWithoutSequences (visibleText) : std::string {} };
+    jam::String stripped { options.isStrippingAnsi ? NonPrintable::getWithoutSequences (visibleText) : jam::String {} };
     const std::string_view strippedText { options.isStrippingAnsi ? std::string_view { stripped } : visibleText };
 
     if (options.isSanitizing)
@@ -278,14 +278,14 @@ static bool isRenderedTransformOn (std::string_view bytes, const PageOptions& op
     return NonPrintable::isUtf16 (text) or hasTextTransform (options) or isTabExpanded (text, options);
 }
 
-static std::string getRenderedText (std::string_view bytes, const PageOptions& options)
+static jam::String getRenderedText (std::string_view bytes, const PageOptions& options)
 {
     const std::string_view text { getWithoutByteOrderMark (bytes) };
     const bool isDecoded { NonPrintable::isUtf16 (text) };
-    std::string decoded { isDecoded ? NonPrintable::getDecoded (text) : std::string {} };
+    jam::String decoded { isDecoded ? NonPrintable::getDecoded (text) : jam::String {} };
     const std::string_view decodedText { isDecoded ? std::string_view { decoded } : text };
     const bool isTransformed { hasTextTransform (options) };
-    std::string transformed { isTransformed ? getTransformedText (decodedText, options) : std::string {} };
+    jam::String transformed { isTransformed ? getTransformedText (decodedText, options) : jam::String {} };
     const std::string_view transformedText { isTransformed ? std::string_view { transformed } : decodedText };
 
     if (isTabExpanded (transformedText, options))
@@ -297,9 +297,9 @@ static std::string getRenderedText (std::string_view bytes, const PageOptions& o
     return decoded;
 }
 
-static std::string getSelectedText (std::string_view bytes, const jam::Array<juce::Range<int>>& lineRanges, const PageOptions& options)
+static jam::String getSelectedText (std::string_view bytes, const jam::Array<juce::Range<int>>& lineRanges, const PageOptions& options)
 {
-    std::string text { PageRanges::getJoinedBytes (bytes, lineRanges) };
+    jam::String text { PageRanges::getJoinedBytes (bytes, lineRanges) };
 
     if (hasTextTransform (options))
         text = getTransformedText (text, options);
@@ -370,7 +370,7 @@ static size_t getLastColon (std::string_view text)
 
 static juce::File getDetectionFile (std::string_view detectionName)
 {
-    return juce::File::getCurrentWorkingDirectory().getChildFile (jam::Strings::fromView (detectionName));
+    return juce::File::getCurrentWorkingDirectory().getChildFile (jam::String { detectionName }.toJuceString());
 }
 
 static std::string_view getMappedName (std::string_view detectionName, juce::Span<const std::string_view> syntaxMappings)
@@ -430,31 +430,32 @@ static std::unique_ptr<jam::LanguageDocument> getLanguageDocument (std::string_v
     return nullptr;
 }
 
-static void appendRowText (std::string& text, std::string_view title, std::string_view globs)
+static void appendRowText (jam::String& text, std::string_view title, std::string_view globs)
 {
     static constexpr char commaChar { ',' };
-    const auto globTokens { jam::Strings::fromTokens (jam::Strings::fromView (globs), juce::String::charToString (Chars::space), {}) };
-    jam::Format::appendBytes (text, title);
-    jam::Format::appendByte (text, colonChar);
+    static constexpr char spaceChar { static_cast<char> (Chars::space) };
+    const auto globTokens { jam::Strings::fromTokens (globs, std::string_view { &spaceChar, 1 }, {}) };
+    jam::String::appendBytes (text, title);
+    jam::String::appendByte (text, colonChar);
 
     const auto extensionGlobPrefix { jam::Strings::getView (Id::asteriskDot.toString()) };
 
     for (int index { 0 }; index < globTokens.size(); ++index)
     {
         if (index > 0)
-            jam::Format::appendByte (text, commaChar);
+            jam::String::appendByte (text, commaChar);
 
         const auto glob { globTokens.getView (index) };
         const bool isPrefixed { glob.substr (0, extensionGlobPrefix.size()).compare (extensionGlobPrefix) == 0 };
-        jam::Format::appendBytes (text, isPrefixed ? glob.substr (extensionGlobPrefix.size()) : glob);
+        jam::String::appendBytes (text, isPrefixed ? glob.substr (extensionGlobPrefix.size()) : glob);
     }
 
-    jam::Format::appendBytes (text, Stdio::newline);
+    jam::String::appendBytes (text, Stdio::newline);
 }
 
-static std::string getLanguageListText()
+static jam::String getLanguageListText()
 {
-    std::string text;
+    jam::String text;
     jam::LanguageLibrary::applyToLanguages (getTokensLibraryFile(), [&text] (std::string_view, std::string_view title, std::string_view globs)
     {
         appendRowText (text, title, globs);
@@ -471,7 +472,7 @@ static jam::Array<int> getOriginalNumbers (std::string_view text, const PageOpti
     return {};
 }
 
-static std::string getSqueezedText (std::string_view text, const jam::Array<int>& squeezedNumbers, const PageOptions& options)
+static jam::String getSqueezedText (std::string_view text, const jam::Array<int>& squeezedNumbers, const PageOptions& options)
 {
     if (options.isSqueezing)
         return NonPrintable::getLinesText (text, squeezedNumbers);
@@ -513,17 +514,17 @@ static juce::StringPairArray getProperties (std::string_view displayPath, size_t
 
     if (hasComponent (options, PageOptions::Component::headerFileName))
     {
-        std::string name;
-        jam::Format::appendBytes (name, getShownName (displayPath, options.fileName, isStandardInput));
+        jam::String name;
+        jam::String::appendBytes (name, getShownName (displayPath, options.fileName, isStandardInput));
 
         if (isEmpty)
-            jam::Format::appendBytes (name, text::Formats::emptyMark);
+            jam::String::appendBytes (name, text::Formats::emptyMark);
 
-        properties.set (jam::Strings::fromView (text::Formats::fileLabel), jam::Strings::fromView (name));
+        properties.set (jam::String { text::Formats::fileLabel }.toJuceString(), name.toJuceString());
     }
 
     if (hasComponent (options, PageOptions::Component::headerFileSize) and not isStandardInput)
-        properties.set (jam::Strings::fromView (text::Formats::sizeLabel), juce::File::descriptionOfSizeInBytes (static_cast<juce::int64> (byteCount)));
+        properties.set (jam::String { text::Formats::sizeLabel }.toJuceString(), juce::File::descriptionOfSizeInBytes (static_cast<juce::int64> (byteCount)));
 
     return properties;
 }
@@ -599,7 +600,7 @@ static Stdio::Output getRenderedOutput (std::unique_ptr<TextDocument> document, 
 {
     const auto documentBytes { document->getBytes() };
     const bool isTransformed { isRenderedTransformOn (documentBytes, options) };
-    std::string rendered { isTransformed ? getRenderedText (documentBytes, options) : std::string {} };
+    jam::String rendered { isTransformed ? getRenderedText (documentBytes, options) : jam::String {} };
     const std::string_view bytes { isTransformed ? std::string_view { rendered } : getWithoutByteOrderMark (documentBytes) };
     const jam::Array<int> originalNumbers (getOriginalNumbers (bytes, options));
     const auto squeezed { getSqueezedText (bytes, originalNumbers, options) };
@@ -684,40 +685,40 @@ static Stdio::Output getPagesOutput (const Arguments& arguments, const PageOptio
     return getCombinedOutput (std::move (outputs));
 }
 
-static std::string getPathLineText (const juce::File& file)
+static jam::String getPathLineText (const juce::File& file)
 {
-    std::string text;
-    jam::Format::appendBytes (text, jam::Strings::getView (file.getFullPathName()));
-    jam::Format::appendBytes (text, Stdio::newline);
+    jam::String text;
+    jam::String::appendBytes (text, jam::Strings::getView (file.getFullPathName()));
+    jam::String::appendBytes (text, Stdio::newline);
     return text;
 }
 
-static std::string getVersionText (const PageConfiguration&, const PageOptions&)
+static jam::String getVersionText (const PageConfiguration&, const PageOptions&)
 {
     return Stdio::getVersionLine();
 }
 
-static std::string getConfigFileText (const PageConfiguration& configuration, const PageOptions&)
+static jam::String getConfigFileText (const PageConfiguration& configuration, const PageOptions&)
 {
     return getPathLineText (configuration.getConfigFile());
 }
 
-static std::string getConfigDirectoryText (const PageConfiguration& configuration, const PageOptions&)
+static jam::String getConfigDirectoryText (const PageConfiguration& configuration, const PageOptions&)
 {
     return getPathLineText (configuration.getConfigDirectory());
 }
 
-static std::string getThemeListText (const PageConfiguration& configuration, const PageOptions&)
+static jam::String getThemeListText (const PageConfiguration& configuration, const PageOptions&)
 {
     return configuration.getThemeText();
 }
 
-static std::string getAcknowledgementsText (const PageConfiguration&, const PageOptions&)
+static jam::String getAcknowledgementsText (const PageConfiguration&, const PageOptions&)
 {
     return {};
 }
 
-using OneShotText = std::string (*) (const PageConfiguration&, const PageOptions&);
+using OneShotText = jam::String (*) (const PageConfiguration&, const PageOptions&);
 
 static constexpr std::array<std::pair<std::string_view, OneShotText>, 5> oneShotOptions {{
     { Id::versionOption, getVersionText },

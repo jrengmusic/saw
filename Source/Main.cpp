@@ -22,7 +22,7 @@ static jam::Strings getCommandLineArguments()
     assert (wideArguments != nullptr);
 
     for (int index { 1 }; index < argumentCount; ++index)
-        arguments.add (juce::String (wideArguments.get()[index]));
+        arguments.add (jam::String { juce::String (wideArguments.get()[index]) });
 
     return arguments;
 }

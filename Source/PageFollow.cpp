@@ -47,7 +47,7 @@ void PageFollow::initialise (const juce::String&)
     jam::Strings commandLineStorage;
 
     for (const auto& argument : juce::JUCEApplicationBase::getCommandLineParameterArray())
-        commandLineStorage.add (argument);
+        commandLineStorage.add (jam::Strings::getView (argument));
 
     jam::Array<std::string_view> views;
 
@@ -148,12 +148,12 @@ void PageFollow::writeAppended()
         writeOutput (Stdio::getOutput (Stdio::exitSuccess, Stdio::getDocuments (readAppendedBytes())));
 }
 
-std::string PageFollow::readAppendedBytes()
+jam::String PageFollow::readAppendedBytes()
 {
-    std::string bytes;
+    jam::String bytes;
     bytes.resize (static_cast<size_t> (stream->getTotalLength() - offset));
     stream->setPosition (offset);
-    const int count { stream->read (bytes.data(), static_cast<int> (bytes.size())) };
+    const int count { stream->read (bytes.rawData(), static_cast<int> (bytes.size())) };
     bytes.resize (count > 0 ? static_cast<size_t> (count) : size_t { 0 });
     offset += count > 0 ? count : 0;
     return bytes;

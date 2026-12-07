@@ -97,7 +97,7 @@ private:
      *          bytes of the input that the result depends on. A NUL byte after that point does not
      *          make the input binary.
      */
-    std::tuple<juce::Result, int, std::string, size_t> runLines (std::string_view bytes,
+    std::tuple<juce::Result, int, jam::String, size_t> runLines (std::string_view bytes,
                                                                  std::string_view displayPath,
                                                                  const Pattern& pattern,
                                                                  jam::RegExpAutomaton& automaton,

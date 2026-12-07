@@ -67,6 +67,6 @@ struct PatchValidator : jam::JsonValidator
      *
      *  @return The shape key, or a null Identifier when no single shape fits the entry.
      */
-    static juce::Identifier getEntryShapeKey (const jam::JsonDocument& document,
+    static jam::Identifier getEntryShapeKey (const jam::JsonDocument& document,
                                               const jam::Document::Element& object);
 };

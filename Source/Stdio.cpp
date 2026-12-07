@@ -12,17 +12,17 @@ bool Stdio::isTerminalOutput() noexcept
     return StandardStream::isTerminal (StandardStream::output);
 }
 
-std::string Stdio::getVersionLine()
+jam::String Stdio::getVersionLine()
 {
-    std::string line;
-    jam::Format::appendBytes (line, ProjectInfo::projectName);
-    jam::Format::appendUtf8 (line, Chars::space);
-    jam::Format::appendBytes (line, ProjectInfo::versionString);
-    jam::Format::appendUtf8 (line, Chars::space);
-    jam::Format::appendUtf8 (line, Chars::openParen);
-    jam::Format::appendBytes (line, CAST_COMMIT);
-    jam::Format::appendUtf8 (line, Chars::closeParen);
-    jam::Format::appendUtf8 (line, Chars::newline);
+    jam::String line;
+    jam::String::appendBytes (line, ProjectInfo::projectName);
+    jam::Codec::Utf8::appendEncoded (line, Chars::space);
+    jam::String::appendBytes (line, ProjectInfo::versionString);
+    jam::Codec::Utf8::appendEncoded (line, Chars::space);
+    jam::Codec::Utf8::appendEncoded (line, Chars::openParen);
+    jam::String::appendBytes (line, CAST_COMMIT);
+    jam::Codec::Utf8::appendEncoded (line, Chars::closeParen);
+    jam::Codec::Utf8::appendEncoded (line, Chars::newline);
     return line;
 }
 
@@ -73,11 +73,11 @@ Stdio::Output Stdio::getOutput (int exitCode, Documents documents, jam::Array<ju
     return { exitCode, std::move (documents), std::move (failures), std::move (errorDocuments) };
 }
 
-Stdio::Documents Stdio::getDocuments (std::string&& text)
+Stdio::Documents Stdio::getDocuments (jam::String&& text)
 {
     Documents documents;
 
-    if (not text.empty())
+    if (text.isNotEmpty())
         documents.add (TextDocument::fromText (std::move (text), {}));
 
     return documents;
@@ -113,45 +113,24 @@ Stdio::Output Stdio::getFailure (const juce::Result& status)
     return getOutput (exitError, {}, std::move (failures));
 }
 
-void Stdio::appendPiece (std::string& message, std::string_view piece)
+void Stdio::appendPiece (jam::String& message, std::string_view piece)
 {
-    jam::Format::appendBytes (message, piece);
+    jam::String::appendBytes (message, piece);
 }
 
-void Stdio::appendPiece (std::string& message, int piece)
+void Stdio::appendPiece (jam::String& message, int piece)
 {
-    jam::Format::appendDecimal (message, piece);
+    jam::String::appendDecimal (message, piece);
 }
 
-void Stdio::appendPiece (std::string& message, juce::juce_wchar piece)
+void Stdio::appendPiece (jam::String& message, juce::juce_wchar piece)
 {
-    jam::Format::appendUtf8 (message, piece);
+    jam::Codec::Utf8::appendEncoded (message, piece);
 }
 
-void Stdio::appendPiece (std::string& message, const juce::Result& piece)
+void Stdio::appendPiece (jam::String& message, const juce::Result& piece)
 {
-    jam::Format::appendBytes (message, jam::Strings::getView (piece.getErrorMessage()));
-}
-
-void Stdio::appendPiece (juce::String& message, std::string_view piece)
-{
-    if (not piece.empty())
-        message.appendCharPointer (juce::CharPointer_UTF8 { piece.data() }, juce::CharPointer_UTF8 { piece.data() + piece.size() });
-}
-
-void Stdio::appendPiece (juce::String& message, int piece)
-{
-    message << piece;
-}
-
-void Stdio::appendPiece (juce::String& message, juce::juce_wchar piece)
-{
-    message << juce::String::charToString (piece);
-}
-
-void Stdio::appendPiece (juce::String& message, const juce::Result& piece)
-{
-    message << piece.getErrorMessage();
+    jam::String::appendBytes (message, jam::Strings::getView (piece.getErrorMessage()));
 }
 
 juce::Result Stdio::getFirstFailure (const jam::Array<juce::Result>& statuses)

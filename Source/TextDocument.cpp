@@ -67,9 +67,9 @@ juce::Result TextDocument::getBytesStatus (const juce::File& file,
 
 juce::Result TextDocument::getLineHashStatus (int lineNumber, std::string_view expectedHash) const
 {
-    const auto actualHash { lineNumber >= 1 ? getLineHash (lineNumber) : juce::String {} };
+    const auto actualHash { lineNumber >= 1 ? getLineHash (lineNumber) : jam::String {} };
 
-    if (lineNumber >= 1 and jam::Strings::getView (actualHash).compare (expectedHash) == 0)
+    if (lineNumber >= 1 and actualHash.compare (expectedHash) == 0)
         return juce::Result::ok();
 
     return Stdio::fail (text::Diagnostics::failHashMismatch,
@@ -79,7 +79,7 @@ juce::Result TextDocument::getLineHashStatus (int lineNumber, std::string_view e
                         text::Diagnostics::hashExpected,
                         expectedHash,
                         text::Diagnostics::hashFound,
-                        jam::Strings::getView (actualHash));
+                        actualHash);
 }
 
 std::pair<juce::Result, std::unique_ptr<Input>> TextDocument::getInput (const juce::File& file,
@@ -150,7 +150,7 @@ std::unique_ptr<TextDocument> TextDocument::fromInput (std::unique_ptr<Input> ne
     return document;
 }
 
-std::unique_ptr<TextDocument> TextDocument::fromText (std::string&& text, std::string_view displayPath)
+std::unique_ptr<TextDocument> TextDocument::fromText (jam::String&& text, std::string_view displayPath)
 {
     auto document { std::make_unique<TextDocument> (Access {}, nullptr, displayPath) };
     *document->arena = std::move (text);
@@ -294,27 +294,27 @@ bool TextDocument::hasTrailingNewline() const noexcept
     return not getBytes().empty() and getBytes().back() == static_cast<char> (Chars::newline);
 }
 
-juce::String TextDocument::getLineHash (std::string_view line)
+jam::String TextDocument::getLineHash (std::string_view line)
 {
-    return juce::SHA256 (line.data(), line.size()).toHexString().substring (0, lineHashLength);
+    return jam::String { juce::SHA256 (line.data(), line.size()).toHexString().substring (0, lineHashLength) };
 }
 
-juce::String TextDocument::getContentHash (std::string_view bytes)
+jam::String TextDocument::getContentHash (std::string_view bytes)
 {
-    return juce::SHA256 (bytes.data() != nullptr ? bytes.data() : "", bytes.size()).toHexString();
+    return jam::String { juce::SHA256 (bytes.data() != nullptr ? bytes.data() : "", bytes.size()).toHexString() };
 }
 
-juce::String TextDocument::getLineHash (int lineNumber) const
+jam::String TextDocument::getLineHash (int lineNumber) const
 {
     return getLineHash (getLine (lineNumber));
 }
 
-juce::String TextDocument::getContentHash() const
+jam::String TextDocument::getContentHash() const
 {
     return getContentHash (getBytes());
 }
 
-void TextDocument::appendLinePrefix (std::string& output,
+void TextDocument::appendLinePrefix (jam::String& output,
                                      int lineNumber,
                                      std::string_view line,
                                      char separator,
@@ -323,14 +323,14 @@ void TextDocument::appendLinePrefix (std::string& output,
 {
     if (isShowingLineNumber or isShowingHash)
     {
-        jam::Format::appendDecimal (output, lineNumber);
-        jam::Format::appendByte (output, separator);
+        jam::String::appendDecimal (output, lineNumber);
+        jam::String::appendByte (output, separator);
     }
 
     if (isShowingHash)
     {
         const auto lineHash { getLineHash (line) };
-        jam::Format::appendBytes (output, jam::Strings::getView (lineHash));
-        jam::Format::appendUtf8 (output, Chars::pipe);
+        jam::String::appendBytes (output, lineHash);
+        jam::Codec::Utf8::appendEncoded (output, Chars::pipe);
     }
 }

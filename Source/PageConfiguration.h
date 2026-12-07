@@ -58,7 +58,7 @@ public:
      *
      *  @return The theme names, each followed by a line feed.
      */
-    std::string getThemeText() const;
+    jam::String getThemeText() const;
 
 private:
     /** @brief The config folder. */

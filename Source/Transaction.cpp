@@ -152,10 +152,10 @@ Stdio::Documents Transaction::getDiffDocuments (const jam::Array<StagedFile>& st
     for (int index { 0 }; index < stagedFiles.size(); ++index)
     {
         const auto& stagedFile { stagedFiles.at (index) };
-        std::string diffText;
+        jam::String diffText;
         stagedFile.appendUnifiedDiff (diffText);
 
-        if (not diffText.empty())
+        if (diffText.isNotEmpty())
             documents.add (TextDocument::fromText (std::move (diffText), {}));
     }
 
@@ -192,7 +192,7 @@ Stdio::Output Transaction::runCommit()
 
     const auto [commitStatus, txId] { commit() };
 
-    if (commitStatus.failed() and txId.empty())
+    if (commitStatus.failed() and txId.isEmpty())
         return Stdio::getFailure (commitStatus);
 
     auto appliedSummary (Stdio::getDocuments (Stdio::getDiagnostic (text::Diagnostics::summaryApplied,
@@ -228,7 +228,7 @@ static juce::Result createFolders (const jam::Array<juce::File>& folders, std::s
     return Writer::getWriteFailure (jam::Strings::getView (folders.at (createdCount).getFullPathName()), text::Diagnostics::failOverwriteFailed);
 }
 
-static std::pair<juce::Result, std::string> getCommitFailure (std::string_view transactionId, const juce::Result& commitStatus, std::string_view failedPath, const jam::Strings& unrestoredPaths)
+static std::pair<juce::Result, jam::String> getCommitFailure (std::string_view transactionId, const juce::Result& commitStatus, std::string_view failedPath, const jam::Strings& unrestoredPaths)
 {
     if (unrestoredPaths.size() == 0)
     {
@@ -239,7 +239,7 @@ static std::pair<juce::Result, std::string> getCommitFailure (std::string_view t
     return { Transaction::getRollbackFailure (text::Diagnostics::failWrite, failedPath, commitStatus, unrestoredPaths), {} };
 }
 
-std::pair<juce::Result, std::string> Transaction::commit()
+std::pair<juce::Result, jam::String> Transaction::commit()
 {
     const auto folders (getMissingFolders());
     const auto [stageStatus, txId] { UndoCache::addTransaction (commandName, stagedFiles, folders) };

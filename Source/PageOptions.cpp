@@ -215,7 +215,7 @@ static bool isSignedPart (std::string_view part)
 static bool isEverySigned (const jam::Strings& parts)
 {
     for (int index { 0 }; index < parts.size(); ++index)
-        if (not isSignedPart (jam::Format::trim (parts.getView (index)))) return false;
+        if (not isSignedPart (jam::String { parts.getView (index) }.trim())) return false;
 
     return true;
 }
@@ -256,12 +256,13 @@ static std::optional<int> getChangedComponents (int components, std::string_view
 
 static std::optional<int> getComponents (std::string_view styleText)
 {
-    const auto parts (jam::Strings::fromTokens (jam::Strings::fromView (styleText), juce::String::charToString (Chars::comma), {}));
+    static constexpr std::array<char, 1> commaDelimiter { static_cast<char> (Chars::comma) };
+    const auto parts (jam::Strings::fromTokens (styleText, std::string_view { commaDelimiter.data(), commaDelimiter.size() }, {}));
     int components { isEverySigned (parts) ? defaultComponents : noComponents };
 
     for (int index { 0 }; index < parts.size(); ++index)
     {
-        const auto updated { getChangedComponents (components, jam::Format::trim (parts.getView (index))) };
+        const auto updated { getChangedComponents (components, jam::String { parts.getView (index) }.trim()) };
 
         if (not updated.has_value()) return std::nullopt;
 

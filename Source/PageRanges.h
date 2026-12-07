@@ -69,7 +69,7 @@ public:
      *
      *  @return The joined bytes.
      */
-    static std::string getJoinedBytes (std::string_view bytes, const jam::Array<juce::Range<int>>& lineRanges);
+    static jam::String getJoinedBytes (std::string_view bytes, const jam::Array<juce::Range<int>>& lineRanges);
 
     /** @brief Returns the number shown for each line of a text: the original number, or the count of non-blank lines when numbering skips blank lines.
      *
