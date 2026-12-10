@@ -250,7 +250,7 @@ jam::String PageRanges::getJoinedBytes (std::string_view bytes, const jam::Array
 
 int PageRanges::getNumberOfLine (const jam::Array<int>& originalNumbers, int lineIndex)
 {
-    if (juce::isPositiveAndBelow (lineIndex, originalNumbers.size()))
+    if (jam::Math::isPositiveAndBelow (lineIndex, originalNumbers.size()))
         return originalNumbers.at (lineIndex);
 
     return lineIndex + firstLine;
@@ -299,7 +299,7 @@ int PageRanges::getLineChange (const jam::Array<int>& documentChanges, int lineN
 {
     const int changeIndex { lineNumber - firstLine };
 
-    if (juce::isPositiveAndBelow (changeIndex, documentChanges.size()))
+    if (jam::Math::isPositiveAndBelow (changeIndex, documentChanges.size()))
         return documentChanges.at (changeIndex);
 
     return map::LineChange::none;

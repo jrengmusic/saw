@@ -97,7 +97,7 @@ void ToolServer::runTool (const jam::String& requestId, const jam::JsonDocument&
 
         const auto& [exitCode, documents, failures, errorDocuments] { commandResult };
         static constexpr std::array<std::string_view, 3> statusValues { Id::okValue, Id::mismatchValue, Id::errorValue };
-        const auto statusText { statusValues.at (static_cast<size_t> (juce::jlimit (Stdio::exitSuccess, Stdio::exitError, exitCode))) };
+        const auto statusText { statusValues.at (static_cast<size_t> (jam::Math::clip (exitCode, Stdio::exitSuccess, Stdio::exitError))) };
         const auto applyOutput { [&documents = documents] (const auto& appendText)
         {
             for (const auto& outputDocument : documents)
