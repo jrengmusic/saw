@@ -305,8 +305,6 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
 
     if(CAST_SIGN AND APPLE)
         string(TIMESTAMP CAST_BUILD_DATE "%Y-%m-%d" UTC)
-        set(CAST_QA_PATH :::qaDirectory:::)
-        set(CAST_QA_DIRECTORY "${CAST_QA_PATH}/${CAST_BUILD_DATE} ${PROJECT_NAME} v${PROJECT_VERSION} ${CAST_PACK_platform}")
         set(CAST_INSTALL_ROOT /opt)
 :::postinstall:::
         set(CAST_SIGN_STAMP_FILE "${CMAKE_BINARY_DIR}/sign.stamp")
@@ -324,8 +322,6 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
 :::productsign:::
 :::notarize:::
 :::staple:::
-:::qa-directory:::
-:::qa-copy:::
 COMMAND ${CMAKE_COMMAND} -E touch "${CAST_SIGN_STAMP_FILE}"
             COMMENT "CAST: sign"
         )
@@ -348,15 +344,17 @@ COMMAND ${CMAKE_COMMAND} -E touch "${CAST_SIGN_STAMP_FILE}"
     endif()
 endif()
 
-add_custom_command(OUTPUT "${CAST_POST_BUILD_STAMP_FILE}"
-    DEPENDS ${CAST_POST_BUILD_DEPENDS}
+if(CMAKE_BUILD_TYPE STREQUAL "Release" AND CAST_SIGN)
+    add_custom_command(OUTPUT "${CAST_POST_BUILD_STAMP_FILE}"
+        DEPENDS ${CAST_POST_BUILD_DEPENDS}
 :::install-directory:::
 :::install-copy:::
 :::install-rename:::
 COMMAND ${CMAKE_COMMAND} -E touch "${CAST_POST_BUILD_STAMP_FILE}"
-    COMMENT "CAST: post-build"
-)
-add_custom_target(post-build ALL DEPENDS "${CAST_POST_BUILD_STAMP_FILE}")
+        COMMENT "CAST: post-build"
+    )
+    add_custom_target(post-build ALL DEPENDS "${CAST_POST_BUILD_STAMP_FILE}")
+endif()
 
 message(STATUS "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
 message(STATUS "CAST: ${PROJECT_NAME} configured")
@@ -435,14 +433,6 @@ COMMAND xcrun notarytool submit "${CAST_PACK_ARCHIVE}" --keychain-profile ":::no
 
 ```staple
 COMMAND xcrun stapler staple "${CAST_PACK_ARCHIVE}"
-```
-
-```qa-directory
-COMMAND ${CMAKE_COMMAND} -E make_directory "${CAST_QA_DIRECTORY}"
-```
-
-```qa-copy
-COMMAND ${CMAKE_COMMAND} -E copy "${CAST_PACK_ARCHIVE}" "${CAST_QA_DIRECTORY}/"
 ```
 
 ```install-directory
