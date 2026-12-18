@@ -41,8 +41,6 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +=============================+===============================================+===========================================+
 | projectDescription          | Safe Atomic Writer                            | Project description, single line          |
 +-----------------------------+-----------------------------------------------+-------------------------------------------+
-| banner                      | saw                                           | Banner artwork, printed at configure time |
-+-----------------------------+-----------------------------------------------+-------------------------------------------+
 | minimumVersion              | 3.25                                          | CMake minimum version                     |
 +-----------------------------+-----------------------------------------------+-------------------------------------------+
 | juceTargetFunction          | juce_add_console_app                          | JUCE target-creation function             |
