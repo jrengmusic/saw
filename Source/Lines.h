@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Arguments.h"
 #include "Stdio.h"
 #include "TextDocument.h"
@@ -16,7 +15,7 @@ public:
      *
      *  @return The parsed arguments. Their status holds any parse failure.
      */
-    static Arguments getArguments (juce::Span<const std::string_view> argumentList);
+    static Arguments getArguments (jam::Span<const std::string_view> argumentList);
 
     /** @brief Runs lines on parsed arguments.
      *
@@ -38,7 +37,7 @@ private:
      *  @param newPayloadInput   The owner of the payload bytes when the payload comes from standard input, otherwise nullptr.
      *  @param newPayloadText    The payload text: the bytes of newPayloadInput, or the value of the mutation option.
      */
-    Lines (const Arguments& arguments, juce::Range<int> newLineRange, std::unique_ptr<Input> newPayloadInput, std::string_view newPayloadText);
+    Lines (const Arguments& arguments, jam::Range<int> newLineRange, std::unique_ptr<Input> newPayloadInput, std::string_view newPayloadText);
 
     /** @brief Reads standard input as one text, and refuses a terminal.
      *
@@ -59,7 +58,7 @@ private:
      *
      *  @return The exit code, and one document group for each file in file order. The first failure in job order is returned as the failure, with no documents.
      */
-    Stdio::Output runFiles (juce::Span<const std::string_view> rawPaths, const Input::Source& source) const;
+    Stdio::Output runFiles (jam::Span<const std::string_view> rawPaths, const Input::Source& source) const;
 
     /** @brief Stages the mutation of every target file in one transaction, and runs the transaction.
      *
@@ -78,7 +77,7 @@ private:
      *
      *  @return The read status, and the documents of the selected lines.
      */
-    std::pair<juce::Result, Stdio::Documents> getFileOutput (const juce::File& file, std::string_view displayPath, bool isExplicit, const Input::Source& source) const;
+    std::pair<jam::Result, Stdio::Documents> getFileOutput (const jam::File& file, std::string_view displayPath, bool isExplicit, bool isShowingPathPrefix, const Input::Source& source) const;
 
     /** @brief Builds the documents of the selected lines of an input.
      *
@@ -91,7 +90,7 @@ private:
      *
      *  @return The read status, and the documents of the selected lines.
      */
-    std::pair<juce::Result, Stdio::Documents> getOutputDocuments (std::unique_ptr<Input> input, std::string_view displayPath, bool isExplicit) const;
+    std::pair<jam::Result, Stdio::Documents> getOutputDocuments (std::unique_ptr<Input> input, std::string_view displayPath, bool isExplicit, bool isShowingPathPrefix) const;
 
     /** @brief Appends one selected line, with its line number or hash prefix, and its line ending.
      *
@@ -100,7 +99,7 @@ private:
      *  @param line       The line bytes, without the line ending.
      *  @param ending    The line ending of the line, as TextDocument::getLineEnding gives it.
      */
-    void appendFormattedLine (jam::String& output, int lineNumber, std::string_view line, std::string_view ending) const;
+    void appendFormattedLine (jam::String& output, std::string_view displayPath, bool isShowingPathPrefix, int lineNumber, std::string_view line, std::string_view ending) const;
 
     /** @brief Stages the mutation of one file as one edit of the transaction.
      *
@@ -113,7 +112,7 @@ private:
      *
      *  @return Ok when the edit is staged, otherwise the failure.
      */
-    juce::Result addFileMutation (Transaction& transaction, const juce::File& targetFile, std::string_view displayPath) const;
+    jam::Result addFileMutation (Transaction& transaction, const jam::File& targetFile, std::string_view displayPath) const;
 
     /** @brief Resolves the mutation range against the line count, and checks its bounds.
      *
@@ -125,7 +124,7 @@ private:
      *
      *  @return The result, and the half-open range of lines to mutate.
      */
-    std::pair<juce::Result, juce::Range<int>> getEffectiveMutationRange (const TextDocument& document, std::string_view displayPath) const;
+    std::pair<jam::Result, jam::Range<int>> getEffectiveMutationRange (const TextDocument& document, std::string_view displayPath) const;
 
     /** @brief Checks the expected hash of the first line of the range, when one was given.
      *
@@ -135,10 +134,10 @@ private:
      *
      *  @return Ok when no hash is expected or the hash matches, otherwise the failure.
      */
-    juce::Result getVerifiedHashStatus (const TextDocument& document) const;
+    jam::Result getVerifiedHashStatus (const TextDocument& document) const;
 
     /** @brief One-based half-open range of lines that the command addresses, as given on the command line. */
-    juce::Range<int> lineRange;
+    jam::Range<int> lineRange;
 
     /** @brief The range text as the user typed it, used in the bounds diagnostic. */
     std::string_view rangeText;

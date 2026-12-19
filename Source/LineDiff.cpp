@@ -4,12 +4,27 @@
 static constexpr int contextLineCount { 3 };
 static constexpr int firstIndex { 0 };
 
+static size_t getCarriageReturnSize (std::string_view ending) noexcept
+{
+    return not ending.empty() and ending.at (0) == static_cast<char> (Chars::carriageReturn) ? size_t { 1 } : size_t { 0 };
+}
+
 static std::string_view getLineWithoutCarriageReturn (std::string_view line)
 {
     if (not line.empty() and line.at (line.size() - 1) == static_cast<char> (Chars::carriageReturn))
         line.remove_suffix (1);
 
     return line;
+}
+
+static std::string_view getLineWithoutNewline (const TextDocument& document, int lineNumber)
+{
+    std::string_view bytes { document.getLineBytes (jam::Range<int> { lineNumber, lineNumber + 1 }) };
+
+    if (not bytes.empty() and bytes.at (bytes.size() - 1) == static_cast<char> (Chars::newline))
+        bytes.remove_suffix (1);
+
+    return bytes;
 }
 
 static bool isIncompleteLine (const TextDocument& document, int lineNumber)
@@ -19,14 +34,13 @@ static bool isIncompleteLine (const TextDocument& document, int lineNumber)
 
 static bool isLineEqual (const TextDocument& original, int originalLine, const TextDocument& target, int targetLine)
 {
-    return original.getLine (originalLine).compare (target.getLine (targetLine)) == 0
-           and isIncompleteLine (original, originalLine) == isIncompleteLine (target, targetLine);
+    return original.getLineBytes (jam::Range<int> { originalLine, originalLine + 1 }).compare (target.getLineBytes (jam::Range<int> { targetLine, targetLine + 1 })) == 0;
 }
 
 static int getMatchingPrefixLength (const TextDocument& original,
-                                    juce::Range<int> originalRange,
+                                    jam::Range<int> originalRange,
                                     const TextDocument& target,
-                                    juce::Range<int> targetRange)
+                                    jam::Range<int> targetRange)
 {
     const int maxLength { std::min (originalRange.getLength(), targetRange.getLength()) };
     int length { 0 };
@@ -39,9 +53,9 @@ static int getMatchingPrefixLength (const TextDocument& original,
 }
 
 static int getMatchingSuffixLength (const TextDocument& original,
-                                    juce::Range<int> originalRange,
+                                    jam::Range<int> originalRange,
                                     const TextDocument& target,
-                                    juce::Range<int> targetRange)
+                                    jam::Range<int> targetRange)
 {
     const int maxLength { std::min (originalRange.getLength(), targetRange.getLength()) };
     int length { 0 };
@@ -69,9 +83,9 @@ static bool isMyersInsertStep (const jam::Array<int>& furthestX,
 }
 
 static std::pair<int, int> getMiddlePoint (const TextDocument& original,
-                                           juce::Range<int> originalRange,
+                                           jam::Range<int> originalRange,
                                            const TextDocument& target,
-                                           juce::Range<int> targetRange)
+                                           jam::Range<int> targetRange)
 {
     const int originalCount { originalRange.getLength() };
     const int targetCount { targetRange.getLength() };
@@ -96,9 +110,9 @@ static std::pair<int, int> getMiddlePoint (const TextDocument& original,
                         : forwardX.at (diagonal - 1 + offset) + 1 };
             int y { x - diagonal };
             const int snake { getMatchingPrefixLength (original,
-                                                       juce::Range<int> (originalRange.getStart() + x, originalRange.getEnd()),
+                                                       jam::Range<int> (originalRange.getStart() + x, originalRange.getEnd()),
                                                        target,
-                                                       juce::Range<int> (targetRange.getStart() + y, targetRange.getEnd())) };
+                                                       jam::Range<int> (targetRange.getStart() + y, targetRange.getEnd())) };
             x += snake;
             y += snake;
             forwardX.at (diagonal + offset) = x;
@@ -116,9 +130,9 @@ static std::pair<int, int> getMiddlePoint (const TextDocument& original,
                         : backwardX.at (diagonal - 1 + offset) + 1 };
             int y { x - diagonal };
             const int snake { getMatchingSuffixLength (original,
-                                                       juce::Range<int> (originalRange.getStart(), originalRange.getEnd() - x),
+                                                       jam::Range<int> (originalRange.getStart(), originalRange.getEnd() - x),
                                                        target,
-                                                       juce::Range<int> (targetRange.getStart(), targetRange.getEnd() - y)) };
+                                                       jam::Range<int> (targetRange.getStart(), targetRange.getEnd() - y)) };
             x += snake;
             y += snake;
             backwardX.at (diagonal + offset) = x;
@@ -130,7 +144,7 @@ static std::pair<int, int> getMiddlePoint (const TextDocument& original,
         }
     }
 
-    assert (false);
+    EXPECT (false);
     return { originalRange.getEnd(), targetRange.getEnd() };
 }
 
@@ -145,7 +159,7 @@ static void addCoalescedOperation (jam::Array<LineDiff::Change>& changes,
     {
         LineDiff::Change change;
         change.start = originalIndex;
-        change.insertedRange = juce::Range<int> (insertedLines.size(), insertedLines.size());
+        change.insertedRange = jam::Range<int> (insertedLines.size(), insertedLines.size());
         changes.add (std::move (change));
     }
 
@@ -153,10 +167,10 @@ static void addCoalescedOperation (jam::Array<LineDiff::Change>& changes,
 
     if (isInsert)
     {
-        const auto targetLine { target.getLine (targetIndex + 1) };
+        const auto targetLine { getLineWithoutNewline (target, targetIndex + 1) };
         const size_t offset { static_cast<size_t> (targetLine.data() - target.getBytes().data()) };
         insertedLines.add (std::pair<size_t, size_t> { offset, targetLine.size() });
-        currentChange.insertedRange.setEnd (insertedLines.size());
+        currentChange.insertedRange = currentChange.insertedRange.withEnd (insertedLines.size());
     }
     else
         ++currentChange.length;
@@ -165,16 +179,16 @@ static void addCoalescedOperation (jam::Array<LineDiff::Change>& changes,
 static void addRangeChanges (jam::Array<LineDiff::Change>& changes,
                              jam::Array<std::pair<size_t, size_t>>& insertedLines,
                              const TextDocument& original,
-                             juce::Range<int> originalRange,
+                             jam::Range<int> originalRange,
                              const TextDocument& target,
-                             juce::Range<int> targetRange)
+                             jam::Range<int> targetRange)
 {
     const int prefix { getMatchingPrefixLength (original, originalRange, target, targetRange) };
-    const juce::Range<int> originalTail (originalRange.getStart() + prefix, originalRange.getEnd());
-    const juce::Range<int> targetTail (targetRange.getStart() + prefix, targetRange.getEnd());
+    const jam::Range<int> originalTail (originalRange.getStart() + prefix, originalRange.getEnd());
+    const jam::Range<int> targetTail (targetRange.getStart() + prefix, targetRange.getEnd());
     const int suffix { getMatchingSuffixLength (original, originalTail, target, targetTail) };
-    const juce::Range<int> originalMiddle (originalTail.getStart(), originalTail.getEnd() - suffix);
-    const juce::Range<int> targetMiddle (targetTail.getStart(), targetTail.getEnd() - suffix);
+    const jam::Range<int> originalMiddle (originalTail.getStart(), originalTail.getEnd() - suffix);
+    const jam::Range<int> targetMiddle (targetTail.getStart(), targetTail.getEnd() - suffix);
 
     if (originalMiddle.isEmpty() or targetMiddle.isEmpty())
     {
@@ -188,22 +202,22 @@ static void addRangeChanges (jam::Array<LineDiff::Change>& changes,
     {
         const auto [middleOriginal, middleTarget] { getMiddlePoint (original, originalMiddle, target, targetMiddle) };
         addRangeChanges (changes, insertedLines, original,
-                         juce::Range<int> (originalMiddle.getStart(), middleOriginal),
+                         jam::Range<int> (originalMiddle.getStart(), middleOriginal),
                          target,
-                         juce::Range<int> (targetMiddle.getStart(), middleTarget));
+                         jam::Range<int> (targetMiddle.getStart(), middleTarget));
         addRangeChanges (changes, insertedLines, original,
-                         juce::Range<int> (middleOriginal, originalMiddle.getEnd()),
+                         jam::Range<int> (middleOriginal, originalMiddle.getEnd()),
                          target,
-                         juce::Range<int> (middleTarget, targetMiddle.getEnd()));
+                         jam::Range<int> (middleTarget, targetMiddle.getEnd()));
     }
 }
 
 static std::string_view getOriginalEnding (const TextDocument& original, int lineNumber)
 {
-    return original.getLineBytes (juce::Range<int> (lineNumber, lineNumber + 1)).substr (original.getLine (lineNumber).size());
+    return original.getLineBytes (jam::Range<int> (lineNumber, lineNumber + 1)).substr (original.getLine (lineNumber).size());
 }
 
-static int getHunkDelta (const jam::Array<LineDiff::Change>& changes, juce::Range<int> hunkRange)
+static int getHunkDelta (const jam::Array<LineDiff::Change>& changes, jam::Range<int> hunkRange)
 {
     int delta { 0 };
 
@@ -217,7 +231,7 @@ static int getHunkDelta (const jam::Array<LineDiff::Change>& changes, juce::Rang
 }
 
 static void appendDiffLine (jam::String& output,
-                            juce::juce_wchar prefixChar,
+                            char32_t prefixChar,
                             std::string_view lineText,
                             bool isMissingTrailingNewline)
 {
@@ -236,7 +250,7 @@ static void appendContextLines (jam::String& output,
 {
     while (originalLine < endOriginalLine)
     {
-        appendDiffLine (output, Chars::space, original.getLine (originalLine + 1), isIncompleteLine (original, originalLine + 1));
+        appendDiffLine (output, Chars::space, getLineWithoutNewline (original, originalLine + 1), isIncompleteLine (original, originalLine + 1));
         ++originalLine;
     }
 }
@@ -259,12 +273,12 @@ std::string_view LineDiff::getTextWithoutSingleTrailingNewline (std::string_view
     return getLineWithoutCarriageReturn (text);
 }
 
-std::tuple<int, int, std::optional<std::string_view>> LineDiff::getDeletion (juce::Range<int> lineRange)
+std::tuple<int, int, std::optional<std::string_view>> LineDiff::getDeletion (jam::Range<int> lineRange)
 {
     return { lineRange.getStart() - 1, lineRange.getLength(), std::nullopt };
 }
 
-std::tuple<int, int, std::optional<std::string_view>> LineDiff::getReplacement (juce::Range<int> lineRange, std::string_view text)
+std::tuple<int, int, std::optional<std::string_view>> LineDiff::getReplacement (jam::Range<int> lineRange, std::string_view text)
 {
     return { lineRange.getStart() - 1, lineRange.getLength(), text };
 }
@@ -281,21 +295,21 @@ std::optional<std::string_view> LineDiff::appendChange (const TextDocument& orig
                                                         std::optional<std::string_view> lastEnding,
                                                         bool isVerbatim)
 {
-    assert (changes.isEmpty() or changes.last().start <= start);
+    EXPECT (changes.isEmpty() or changes.last().start <= start);
     const int nextOriginalLine { changes.isEmpty() ? 0 : changes.last().start + changes.last().length };
     lastEnding = appendOriginalRun (original, nextOriginalLine, start, lastEnding);
 
     Change change;
     change.start = start;
     change.length = length;
-    change.insertedRange = juce::Range<int> (insertedLines.size(), insertedLines.size());
+    change.insertedRange = jam::Range<int> (insertedLines.size(), insertedLines.size());
 
     if (insertedText.has_value())
     {
         const std::string_view text { *insertedText };
         lastEnding = isVerbatim ? appendVerbatimText (original, text, lastEnding)
                                 : appendInsertedText (original, start, length, text, lastEnding);
-        change.insertedRange.setEnd (insertedLines.size());
+        change.insertedRange = change.insertedRange.withEnd (insertedLines.size());
     }
 
     changes.add (std::move (change));
@@ -322,7 +336,8 @@ std::optional<std::string_view> LineDiff::appendInsertedText (const TextDocument
         const auto ending { pieceIndex < length ? getOriginalEnding (original, start + pieceIndex + 1) : original.getLineEnding() };
         appendWithEnding (original, lineView, ending, lastEnding);
         lastEnding = ending;
-        insertedLines.add (std::pair<size_t, size_t> { plannedText.size() - ending.size() - lineView.size(), lineView.size() });
+        const size_t crSize { getCarriageReturnSize (ending) };
+        insertedLines.add (std::pair<size_t, size_t> { plannedText.size() - ending.size() - lineView.size(), lineView.size() + crSize });
         ++pieceIndex;
 
         if (newlineIndex == text.size())
@@ -347,7 +362,8 @@ std::optional<std::string_view> LineDiff::appendVerbatimText (const TextDocument
         const std::string_view ending { TextDocument::getLineEnding (text, lineView) };
         appendWithEnding (original, lineView, ending, lastEnding);
         lastEnding = ending;
-        insertedLines.add (std::pair<size_t, size_t> { plannedText.size() - ending.size() - lineView.size(), lineView.size() });
+        const size_t crSize { getCarriageReturnSize (ending) };
+        insertedLines.add (std::pair<size_t, size_t> { plannedText.size() - ending.size() - lineView.size(), lineView.size() + crSize });
         cursor = newlinePos < text.size() ? newlinePos + 1 : text.size();
     }
 
@@ -361,7 +377,7 @@ std::optional<std::string_view> LineDiff::appendOriginalRun (const TextDocument&
 {
     if (startLine < endLine)
     {
-        const auto runBytes { original.getLineBytes (juce::Range<int> (startLine + 1, endLine + 1)) };
+        const auto runBytes { original.getLineBytes (jam::Range<int> (startLine + 1, endLine + 1)) };
         const auto ending { getOriginalEnding (original, endLine) };
         appendWithEnding (original, runBytes.substr (0, runBytes.size() - ending.size()), ending, lastEnding);
         return ending;
@@ -400,7 +416,17 @@ void LineDiff::setPlannedEnd (const TextDocument& original, std::optional<std::s
                 jam::String::appendBytes (plannedText, original.getLineEnding());
 
             if (not isNewlineAppended)
+            {
                 plannedText.resize (plannedText.size() - lastEnding->size());
+
+                if (not insertedLines.isEmpty())
+                {
+                    auto& [lastOffset, lastSize] { insertedLines.last() };
+
+                    if (lastOffset + lastSize > plannedText.size())
+                        lastSize = plannedText.size() - lastOffset;
+                }
+            }
         }
 
         const bool isLastLineChanged { changes.size() > 1
@@ -414,22 +440,23 @@ void LineDiff::setPlannedEnd (const TextDocument& original, std::optional<std::s
 
         if (isCompletingLastLine and not isLastLineChanged)
         {
-            const size_t lastLineSize { original.getLine (numLines).size() };
+            const std::string_view originalLast { getLineWithoutNewline (original, numLines) };
+            const size_t crSize { getCarriageReturnSize (original.getLineEnding()) };
             const auto& [firstOffset, firstSize] { insertedLines.at (changes.last().insertedRange.getStart()) };
-            juce::ignoreUnused (firstSize);
-            const std::pair<size_t, size_t> originalLastLine { firstOffset - original.getLineEnding().size() - lastLineSize, lastLineSize };
+            jam::ignoreUnused (firstSize);
+            const std::pair<size_t, size_t> originalLastLine { firstOffset - original.getLineEnding().size() - originalLast.size(), originalLast.size() + crSize };
             auto& lastChange { changes.last() };
             insertedLines.insert (lastChange.insertedRange.getStart(), originalLastLine);
             lastChange.start = numLines - 1;
             lastChange.length = 1;
-            lastChange.insertedRange.setEnd (insertedLines.size());
+            lastChange.insertedRange = lastChange.insertedRange.withEnd (insertedLines.size());
         }
     }
 }
 
 LineDiff::LineDiff (const TextDocument& original, const TextDocument& target)
 {
-    addRangeChanges (changes, insertedLines, original, juce::Range<int> (0, original.getNumLines()), target, juce::Range<int> (0, target.getNumLines()));
+    addRangeChanges (changes, insertedLines, original, jam::Range<int> (0, original.getNumLines()), target, jam::Range<int> (0, target.getNumLines()));
 }
 
 std::string_view LineDiff::getPlannedBytes() const noexcept
@@ -458,7 +485,7 @@ void LineDiff::setInsertedMarks (jam::Array<int>& lineChanges, int plannedBefore
         lineChanges.set (plannedBefore + offset, mark);
 }
 
-void LineDiff::setChangeMarks (jam::Array<int>& lineChanges, int plannedBefore, int length, juce::Range<int> insertedRange)
+void LineDiff::setChangeMarks (jam::Array<int>& lineChanges, int plannedBefore, int length, jam::Range<int> insertedRange)
 {
     if (insertedRange.isEmpty())
         setRemovedMark (lineChanges, plannedBefore);
@@ -472,7 +499,7 @@ jam::Array<int> LineDiff::getLineChanges (int numLines) const
     lineChanges.resize (numLines);
     int plannedShift { 0 };
 
-    applyToChanges ([&lineChanges, &plannedShift] (int start, int length, juce::Range<int> insertedRange)
+    applyToChanges ([&lineChanges, &plannedShift] (int start, int length, jam::Range<int> insertedRange)
     {
         const int plannedBefore { start + plannedShift };
         setChangeMarks (lineChanges, plannedBefore, length, insertedRange);
@@ -484,7 +511,7 @@ jam::Array<int> LineDiff::getLineChanges (int numLines) const
 
 void LineDiff::appendHunkRange (jam::String& output, int zeroBasedStart, int lineCount)
 {
-    assert (lineCount >= 0);
+    EXPECT (lineCount >= 0);
     jam::String::appendDecimal (output, lineCount == 0 ? zeroBasedStart : zeroBasedStart + 1);
 
     if (lineCount != 1)
@@ -505,7 +532,7 @@ void LineDiff::appendHunkChange (jam::String& output,
     for (int index { 0 }; index < change.length; ++index)
     {
         const int lineIndex { originalLine + index };
-        appendDiffLine (output, Chars::dash, original.getLine (lineIndex + 1), isIncompleteLine (original, lineIndex + 1));
+        appendDiffLine (output, Chars::dash, getLineWithoutNewline (original, lineIndex + 1), isIncompleteLine (original, lineIndex + 1));
     }
 
     for (int index { 0 }; index < change.insertedRange.getLength(); ++index)
@@ -520,7 +547,7 @@ void LineDiff::appendHunkBody (jam::String& output,
                                const TextDocument& original,
                                std::string_view plannedBytes,
                                int incompletePlannedLine,
-                               juce::Range<int> hunkRange,
+                               jam::Range<int> hunkRange,
                                int oldStart,
                                int oldEnd,
                                int newStart) const
@@ -557,6 +584,7 @@ void LineDiff::appendUnifiedDiff (jam::String& output, const TextDocument& origi
             jam::String::appendBytes (output, plannedHeaderEnd);
         else
             jam::Codec::Utf8::appendEncoded (output, Chars::newline);
+
         int cumulativeDelta { 0 };
         int hunkStart { 0 };
 
@@ -575,7 +603,7 @@ void LineDiff::appendUnifiedDiff (jam::String& output, const TextDocument& origi
                 ++hunkEnd;
             }
 
-            const juce::Range<int> hunkRange (hunkStart, hunkEnd);
+            const jam::Range<int> hunkRange (hunkStart, hunkEnd);
             const int oldStart { std::max (0, changes.at (hunkStart).start - contextLineCount) };
             const auto& lastChange { changes.at (hunkEnd - 1) };
             const int oldEnd { std::min (original.getNumLines(), lastChange.start + lastChange.length + contextLineCount) };

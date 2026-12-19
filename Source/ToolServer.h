@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 #include "generated/Generated.h"
 
 /** @brief MCP server on standard input and output, with one tool that runs saw command lines.
@@ -7,7 +7,7 @@
  *  The tool `run` runs one saw command line in a folder. The server holds no state between calls,
  *  except the process working folder that each call sets. Closing the input ends the process.
  */
-class ToolServer : public juce::JUCEApplicationBase
+class ToolServer : public jam::ApplicationBase
 {
 public:
     /** @brief Creates the server, registers the tool `run`, and quits when the input closes. */
@@ -17,13 +17,13 @@ public:
      *
      *  @return The project name.
      */
-    const juce::String getApplicationName() override;
+    const jam::String getApplicationName() override;
 
     /** @brief Returns the application version.
      *
      *  @return The version string of the project.
      */
-    const juce::String getApplicationVersion() override;
+    const jam::String getApplicationVersion() override;
 
     /** @brief Allows more than one instance of the application.
      *
@@ -32,13 +32,13 @@ public:
     bool moreThanOneInstanceAllowed() override;
 
     /** @brief Starts the server on standard input and output. */
-    void initialise (const juce::String&) override;
+    void initialise (const jam::String&) override;
 
     /** @brief Does nothing. */
     void shutdown() override;
 
     /** @brief Does nothing. */
-    void anotherInstanceStarted (const juce::String&) override;
+    void anotherInstanceStarted (const jam::String&) override;
 
     /** @brief Quits the application when the system asks for it. */
     void systemRequestedQuit() override;
@@ -50,7 +50,7 @@ public:
     void resumed() override;
 
     /** @brief Does nothing on an unhandled exception. */
-    void unhandledException (const std::exception*, const juce::String&, int) override;
+    void unhandledException (const std::exception*, const jam::String&, int) override;
 
 private:
     /** @brief Runs one command line from a `run` request, and sends the result to the client.
@@ -70,5 +70,5 @@ private:
     /** @brief The MCP server on standard input and output, with the tool table built from the server tool definitions. */
     jam::ModelContextServer server { BinaryData::getString (jam::String { files::serverTools }), ProjectInfo::projectName, ProjectInfo::versionString };
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ToolServer)
+    JAM_DECLARE_NON_COPYABLE (ToolServer)
 };

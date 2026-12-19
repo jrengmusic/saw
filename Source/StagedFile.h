@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "LineDiff.h"
 #include "TextDocument.h"
 
@@ -21,7 +20,7 @@ public:
      *  @param newDiff             The line-level diff that produces the planned bytes.
      *  @param newBlobIndex        The index of this file in the transaction. It names the blob file.
      */
-    StagedFile (const juce::File& newTargetFile, std::unique_ptr<TextDocument> newOriginalDocument, LineDiff newDiff, int newBlobIndex);
+    StagedFile (const jam::File& newTargetFile, std::unique_ptr<TextDocument> newOriginalDocument, LineDiff newDiff, int newBlobIndex);
 
     /** @brief Stages a file whose planned content is a document, not a diff, as an undo entry does.
      *
@@ -33,13 +32,13 @@ public:
      *  @param newIsPlannedExisting True when the target exists after the write.
      *  @param newBlobIndex         The index of this file in the transaction. It names the blob file.
      */
-    StagedFile (const juce::File& newTargetFile, std::unique_ptr<TextDocument> newOriginalDocument, std::unique_ptr<TextDocument> newPlannedDocument, bool newIsExecutable, bool newIsExisting, bool newIsPlannedExisting, int newBlobIndex);
+    StagedFile (const jam::File& newTargetFile, std::unique_ptr<TextDocument> newOriginalDocument, std::unique_ptr<TextDocument> newPlannedDocument, bool newIsExecutable, bool newIsExisting, bool newIsPlannedExisting, int newBlobIndex);
 
     /** @brief Returns the file that the transaction writes.
      *
      *  @return The target file.
      */
-    const juce::File& getTargetFile() const noexcept;
+    const jam::File& getTargetFile() const noexcept;
 
     /** @brief Returns the path of the file as the user sees it.
      *
@@ -90,7 +89,7 @@ public:
      *
      *  @return Status result paired with true when the target may have changed, so that restore is needed.
      */
-    std::pair<juce::Result, bool> commit (std::string_view transactionId) const;
+    std::pair<jam::Result, bool> commit (std::string_view transactionId) const;
 
     /** @brief Writes the planned bytes of an undo entry, with a swap of the target and its blob when the target can be swapped.
      *
@@ -101,7 +100,7 @@ public:
      *
      *  @return Status result paired with true when the target may have changed, so that restore is needed.
      */
-    std::pair<juce::Result, bool> undo (std::string_view transactionId) const;
+    std::pair<jam::Result, bool> undo (std::string_view transactionId) const;
 
     /** @brief Returns the target to its original bytes after a commit or an undo changed it. A target that the transaction removed is restored by restoreRemoved.
      *
@@ -114,7 +113,7 @@ public:
      *
      *  @return Ok when the target holds the original bytes, otherwise the failure.
      */
-    juce::Result restore (std::string_view transactionId) const;
+    jam::Result restore (std::string_view transactionId) const;
 
 private:
     /** @brief Checks that a file holds the expected bytes.
@@ -125,7 +124,7 @@ private:
      *  @return Ok when the bytes match. A file that cannot be read gives the read failure with the display path.
      *          Other bytes give the failure text::Diagnostics::failChecksumMismatch.
      */
-    juce::Result getBytesStatus (const juce::File& file, std::string_view expectedBytes) const;
+    jam::Result getBytesStatus (const jam::File& file, std::string_view expectedBytes) const;
 
     /** @brief Exchanges the target with a blob file, then checks the bytes of the blob and the target.
      *
@@ -137,7 +136,7 @@ private:
      *
      *  @return Nullopt when the pair cannot be swapped. Otherwise the status paired with true when the target may have changed.
      */
-    std::optional<std::pair<juce::Result, bool>> swap (const juce::File& blobFile) const;
+    std::optional<std::pair<jam::Result, bool>> swap (const jam::File& blobFile) const;
 
     /** @brief Writes the planned bytes to the target, without a swap.
      *
@@ -146,19 +145,19 @@ private:
      *
      *  @return Status result paired with true when the write may have changed the target.
      */
-    std::pair<juce::Result, bool> replace() const;
+    std::pair<jam::Result, bool> replace() const;
 
     /** @brief Deletes the target, once it is checked to hold the original bytes.
      *
      *  @return Status result paired with false.
      */
-    std::pair<juce::Result, bool> remove() const;
+    std::pair<jam::Result, bool> remove() const;
 
     /** @brief Restores a target that the transaction removed. An existing file is checked against the original bytes, and a missing file is written with them.
      *
      *  @return Ok when the target holds the original bytes, otherwise the failure.
      */
-    juce::Result restoreRemoved() const;
+    jam::Result restoreRemoved() const;
 
     /** @brief Restores a target that existed before the transaction.
      *
@@ -170,10 +169,12 @@ private:
      *
      *  @return Ok when the target holds the original bytes, otherwise the failure.
      */
-    juce::Result restoreReplaced (std::string_view transactionId) const;
+    jam::Result restoreReplaced (std::string_view transactionId) const;
+    std::optional<jam::Result> restoreBySwap (const jam::File& blobFile) const;
+    jam::Result getReplacePreconditionStatus() const;
 
     /** @brief The file that the transaction writes. */
-    juce::File targetFile;
+    jam::File targetFile;
 
     /** @brief The document before the write. Replace and restore use its bytes as the expected content. */
     std::unique_ptr<TextDocument> originalDocument;

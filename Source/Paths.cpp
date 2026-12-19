@@ -67,7 +67,7 @@ bool Paths::isWildcardMatch (std::string_view wildcard, std::string_view text) n
 static bool matchesAnyGlob (std::string_view fileName,
                             std::string_view displayPath,
                             std::string_view relativePath,
-                            juce::Span<const std::string_view> globs)
+                            jam::Span<const std::string_view> globs)
 {
     for (const auto& glob : globs)
     {
@@ -81,8 +81,8 @@ static bool matchesAnyGlob (std::string_view fileName,
 static bool shouldIncludeFile (std::string_view fileName,
                                std::string_view displayPath,
                                std::string_view relativePath,
-                               juce::Span<const std::string_view> includeGlobs,
-                               juce::Span<const std::string_view> excludeGlobs)
+                               jam::Span<const std::string_view> includeGlobs,
+                               jam::Span<const std::string_view> excludeGlobs)
 {
     if (not includeGlobs.empty() and not matchesAnyGlob (fileName, displayPath, relativePath, includeGlobs))
         return false;
@@ -116,10 +116,10 @@ static bool shouldVisitEntry (std::string_view name,
 
 static constexpr int entriesPerItem { 64 };
 
-using FolderRange = std::pair<std::shared_ptr<const Paths::ListedFolder>, juce::Range<int>>;
+using FolderRange = std::pair<std::shared_ptr<const Paths::ListedFolder>, jam::Range<int>>;
 using WalkItem = std::variant<Paths::Folder, FolderRange>;
 
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
 static std::optional<jam::String> getEntryName (const std::filesystem::directory_entry& entry)
 {
     try
@@ -146,7 +146,7 @@ static std::optional<Paths::EntryType> getEntryType (const std::filesystem::dire
     if (entry.is_symlink (entryError))
         return Paths::EntryType::symlink;
 
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     if (entry.is_directory (entryError) and std::filesystem::is_directory (entry.symlink_status (entryError)))
         return Paths::EntryType::directory;
 #else
@@ -170,13 +170,14 @@ static bool isCountedEntry (std::optional<Paths::EntryType> entryType)
     return entryType == Paths::EntryType::file or entryType == Paths::EntryType::directory;
 }
 
-static juce::int64 getUnixMilliseconds (std::filesystem::file_time_type fileTime)
+static int64_t getUnixMilliseconds (std::filesystem::file_time_type fileTime)
 {
-#if JUCE_WINDOWS
-    static constexpr juce::int64 windowsEpochOffsetMilliseconds { 11644473600000 };
-    return juce::Time (fileTime).toMilliseconds() - windowsEpochOffsetMilliseconds;
+    const int64_t millis { std::chrono::duration_cast<std::chrono::milliseconds> (fileTime.time_since_epoch()).count() };
+#if JAM_WINDOWS
+    static constexpr int64_t windowsEpochOffsetMilliseconds { 11644473600000 };
+    return millis - windowsEpochOffsetMilliseconds;
 #else
-    return juce::Time (fileTime).toMilliseconds();
+    return millis;
 #endif
 }
 
@@ -187,12 +188,12 @@ static std::optional<Paths::Metadata> getLinkMetadata (const std::filesystem::di
     std::error_code timeError;
     const int permissions { static_cast<int> (entry.symlink_status (linkError).permissions()) };
     const bool hasTarget { std::filesystem::exists (entry.status (targetError)) };
-    const juce::int64 modifiedMilliseconds { hasTarget ? getUnixMilliseconds (entry.last_write_time (timeError)) : juce::int64 { 0 } };
+    const int64_t modifiedMilliseconds { hasTarget ? getUnixMilliseconds (entry.last_write_time (timeError)) : int64_t { 0 } };
 
     if (linkError.value() != 0 or (hasTarget and timeError.value() != 0))
         return std::nullopt;
 
-    return Paths::Metadata { juce::int64 { 0 }, modifiedMilliseconds, permissions };
+    return Paths::Metadata { int64_t { 0 }, modifiedMilliseconds, permissions };
 }
 
 static std::optional<Paths::Metadata> getMetadata (const std::filesystem::directory_entry& entry, Paths::EntryType entryType)
@@ -203,8 +204,8 @@ static std::optional<Paths::Metadata> getMetadata (const std::filesystem::direct
     std::error_code sizeError;
     std::error_code timeError;
     std::error_code modeError;
-    const juce::int64 size { entryType == Paths::EntryType::file ? static_cast<juce::int64> (entry.file_size (sizeError)) : juce::int64 { 0 } };
-    const juce::int64 modifiedMilliseconds { getUnixMilliseconds (entry.last_write_time (timeError)) };
+    const int64_t size { entryType == Paths::EntryType::file ? static_cast<int64_t> (entry.file_size (sizeError)) : int64_t { 0 } };
+    const int64_t modifiedMilliseconds { getUnixMilliseconds (entry.last_write_time (timeError)) };
     const int permissions { static_cast<int> (entry.status (modeError).permissions()) };
 
     if (sizeError.value() != 0 or timeError.value() != 0 or modeError.value() != 0)
@@ -292,11 +293,11 @@ static std::shared_ptr<const Paths::ListedFolder> getListedFolder (Paths::Folder
     auto& [folderFull, folderDisplay, folderRel, displayPrefixSize, folderRules] { folder };
     const bool isWalkRoot { folderDisplay.size() == displayPrefixSize };
     const auto& [displayPaths, entries, hasGitignore, skippedCount] { listing };
-    juce::ignoreUnused (displayPaths, entries, skippedCount);
+    jam::ignoreUnused (displayPaths, entries, skippedCount);
 
     if (folderRules != nullptr and hasGitignore and not isWalkRoot)
         folderRules = IgnoreRules::getChildRules (folderRules,
-                                                  juce::File (jam::String { folderFull }.toJuceString()),
+                                                  jam::File (jam::String { folderFull }),
                                                   folderRel);
 
     return std::make_shared<Paths::ListedFolder> (std::move (folder), std::move (listing));
@@ -307,11 +308,11 @@ static void addFolderRanges (const std::shared_ptr<const Paths::ListedFolder>& l
 {
     const auto& [folder, listing] { *listedFolder };
     const auto& [displayPaths, entries, hasGitignore, skippedCount] { listing };
-    juce::ignoreUnused (folder, displayPaths, hasGitignore, skippedCount);
+    jam::ignoreUnused (folder, displayPaths, hasGitignore, skippedCount);
     const int numEntries { entries.size() };
 
     for (int entryStart { entriesPerItem }; entryStart < numEntries; entryStart += entriesPerItem)
-        addItem (WalkItem { FolderRange { listedFolder, juce::Range<int> { entryStart, std::min (entryStart + entriesPerItem, numEntries) } } });
+        addItem (WalkItem { FolderRange { listedFolder, jam::Range<int> { entryStart, std::min (entryStart + entriesPerItem, numEntries) } } });
 }
 
 template <typename AddItem>
@@ -342,7 +343,7 @@ template <typename OnFile>
 static void reportEntry (int workerIndex, Paths::ListedFile& listedFile, int index, const OnFile& onFile)
 {
     auto& [sharedFolder, slotIndex] { listedFile };
-    juce::ignoreUnused (sharedFolder);
+    jam::ignoreUnused (sharedFolder);
     slotIndex = index;
     onFile (workerIndex, listedFile);
 }
@@ -350,10 +351,10 @@ static void reportEntry (int workerIndex, Paths::ListedFile& listedFile, int ind
 template <typename AddItem, typename OnFile>
 static int applyToListing (int workerIndex,
                            const std::shared_ptr<const Paths::ListedFolder>& listedFolder,
-                           juce::Range<int> entryRange,
+                           jam::Range<int> entryRange,
                            const std::atomic<bool>& shouldStop,
-                           juce::Span<const std::string_view> includeGlobs,
-                           juce::Span<const std::string_view> excludeGlobs,
+                           jam::Span<const std::string_view> includeGlobs,
+                           jam::Span<const std::string_view> excludeGlobs,
                            std::optional<int> maxDepth,
                            bool isListingEntries,
                            const AddItem& addItem,
@@ -362,7 +363,7 @@ static int applyToListing (int workerIndex,
     const auto& [folder, listing] { *listedFolder };
     const auto& [folderFull, folderDisplay, folderRel, displayPrefixSize, childRules] { folder };
     const auto& [displayPaths, entries, hasGitignore, skippedCount] { listing };
-    juce::ignoreUnused (hasGitignore, skippedCount);
+    jam::ignoreUnused (hasGitignore, skippedCount);
     int ignoredCount { 0 };
     const int entryEnd { std::min (entryRange.getEnd(), entries.size()) };
     Paths::ListedFile listedFile { listedFolder, entryRange.getStart() };
@@ -375,7 +376,7 @@ static int applyToListing (int workerIndex,
             break;
 
         const auto& [start, length, entryType, metadata] { entries.at (index) };
-        juce::ignoreUnused (metadata);
+        jam::ignoreUnused (metadata);
         const std::string_view displayView { std::string_view { displayPaths }.substr (start, length) };
         const std::string_view name { displayView.substr (folderDisplay.size()) };
         const auto savedRelSize { relBuffer.size() };
@@ -424,7 +425,7 @@ void Paths::addFailures (Paths::Failures& failures, Paths::Failures&& addedFailu
     }
 }
 
-jam::Array<juce::Result> Paths::getFailureResults (const Failures& failures)
+jam::Array<jam::Result> Paths::getFailureResults (const Failures& failures)
 {
     const auto& [failurePaths, failureResults] { failures };
     jam::Array<int> failureOrder;
@@ -459,7 +460,7 @@ jam::Array<juce::Result> Paths::getFailureResults (const Failures& failures)
         return pathOrder < 0 or (pathOrder == 0 and getMessageOrder (firstIndex, secondIndex) < 0);
     });
 
-    jam::Array<juce::Result> results;
+    jam::Array<jam::Result> results;
 
     for (auto position { failureOrder.begin() }; position != uniqueEnd; ++position)
         results.add (failureResults.at (*position));
@@ -470,7 +471,7 @@ jam::Array<juce::Result> Paths::getFailureResults (const Failures& failures)
 jam::String Paths::getDisplayPath (std::string_view rawPath)
 {
     jam::String displayPath { rawPath };
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     displayPath = displayPath.replace (static_cast<char> (Chars::backslash), static_cast<char> (Chars::slash));
 #endif
     return displayPath;
@@ -481,9 +482,9 @@ std::string_view Paths::getDisplayPath (const ListedFile& listedFile)
     const auto& [listedFolder, slotIndex] { listedFile };
     const auto& [folder, listing] { *listedFolder };
     const auto& [displayPaths, entries, hasGitignore, skippedCount] { listing };
-    juce::ignoreUnused (folder, hasGitignore, skippedCount);
+    jam::ignoreUnused (folder, hasGitignore, skippedCount);
     const auto& [start, length, entryType, metadata] { entries.at (slotIndex) };
-    juce::ignoreUnused (entryType, metadata);
+    jam::ignoreUnused (entryType, metadata);
     return std::string_view { displayPaths }.substr (start, length);
 }
 
@@ -492,7 +493,7 @@ std::string_view Paths::getDisplayPath (const Entry& entry)
     return std::visit ([] (const auto& alternative) -> std::string_view
     {
         using Alternative = std::decay_t<decltype (alternative)>;
-        juce::ignoreUnused (alternative);
+        jam::ignoreUnused (alternative);
 
         if constexpr (std::is_same_v<Alternative, ListedFile>)
             return getDisplayPath (alternative);
@@ -507,27 +508,27 @@ std::string_view Paths::getDisplayPath (const Entry& entry)
     }, entry);
 }
 
-juce::File Paths::getFile (const ListedFile& listedFile)
+jam::File Paths::getFile (const ListedFile& listedFile)
 {
     const auto& [listedFolder, slotIndex] { listedFile };
     const auto& [folder, listing] { *listedFolder };
     const auto& [folderFull, folderDisplay, folderRel, displayPrefixSize, folderRules] { folder };
     const auto& [displayPaths, entries, hasGitignore, skippedCount] { listing };
-    juce::ignoreUnused (folderRel, displayPrefixSize, folderRules, hasGitignore, skippedCount);
+    jam::ignoreUnused (folderRel, displayPrefixSize, folderRules, hasGitignore, skippedCount);
     const auto& [start, length, entryType, metadata] { entries.at (slotIndex) };
-    juce::ignoreUnused (entryType, metadata);
+    jam::ignoreUnused (entryType, metadata);
     const std::string_view name { std::string_view { displayPaths }.substr (start + folderDisplay.size(), length - folderDisplay.size()) };
     jam::String fullPath { folderFull };
     appendPathSegment (fullPath, name);
-    return juce::File { fullPath.toJuceString() };
+    return jam::File { fullPath };
 }
 
-juce::File Paths::getFile (const Entry& entry)
+jam::File Paths::getFile (const Entry& entry)
 {
-    return std::visit ([] (const auto& alternative) -> juce::File
+    return std::visit ([] (const auto& alternative) -> jam::File
     {
         using Alternative = std::decay_t<decltype (alternative)>;
-        juce::ignoreUnused (alternative);
+        jam::ignoreUnused (alternative);
 
         if constexpr (std::is_same_v<Alternative, ListedFile>)
             return getFile (alternative);
@@ -538,24 +539,24 @@ juce::File Paths::getFile (const Entry& entry)
             return namedFile;
         }
 
-        return juce::File {};
+        return jam::File {};
     }, entry);
 }
 
-static std::pair<juce::Result, Paths::ListedEntry> getNamedFileEntry (std::string_view displayPath, const juce::File& namedFile)
+static std::pair<jam::Result, Paths::ListedEntry> getNamedFileEntry (std::string_view displayPath, const jam::File& namedFile)
 {
     const std::filesystem::directory_entry entry { std::filesystem::u8path (jam::Strings::getView (namedFile.getFullPathName())) };
     const auto metadata { getMetadata (entry, Paths::EntryType::file) };
 
     if (metadata.has_value())
-        return { juce::Result::ok(), Paths::ListedEntry { 0, 0, Paths::EntryType::file, *metadata } };
+        return { jam::Result::ok(), Paths::ListedEntry { 0, 0, Paths::EntryType::file, *metadata } };
 
     return { TextDocument::getReadFailure (namedFile, displayPath), Paths::ListedEntry {} };
 }
 
-std::pair<juce::Result, Paths::ListedEntry> Paths::getListedEntry (const Entry& entry)
+std::pair<jam::Result, Paths::ListedEntry> Paths::getListedEntry (const Entry& entry)
 {
-    return std::visit ([] (const auto& alternative) -> std::pair<juce::Result, ListedEntry>
+    return std::visit ([] (const auto& alternative) -> std::pair<jam::Result, ListedEntry>
     {
         using Alternative = std::decay_t<decltype (alternative)>;
 
@@ -564,8 +565,8 @@ std::pair<juce::Result, Paths::ListedEntry> Paths::getListedEntry (const Entry& 
             const auto& [listedFolder, slotIndex] { alternative };
             const auto& [folder, listing] { *listedFolder };
             const auto& [displayPaths, entries, hasGitignore, skippedCount] { listing };
-            juce::ignoreUnused (folder, displayPaths, hasGitignore, skippedCount);
-            return { juce::Result::ok(), entries.at (slotIndex) };
+            jam::ignoreUnused (folder, displayPaths, hasGitignore, skippedCount);
+            return { jam::Result::ok(), entries.at (slotIndex) };
         }
 
         if constexpr (std::is_same_v<Alternative, NamedFile>)
@@ -574,7 +575,7 @@ std::pair<juce::Result, Paths::ListedEntry> Paths::getListedEntry (const Entry& 
             return getNamedFileEntry (namedPath, namedFile);
         }
 
-        return { juce::Result::ok(), ListedEntry { 0, 0, EntryType::file, Metadata {} } };
+        return { jam::Result::ok(), ListedEntry { 0, 0, EntryType::file, Metadata {} } };
     }, entry);
 }
 
@@ -583,18 +584,18 @@ bool Paths::isExplicit (const Entry& entry)
     return not std::holds_alternative<ListedFile> (entry);
 }
 
-juce::File Paths::getLinkedTarget (std::string_view rawPath)
+jam::File Paths::getLinkedTarget (std::string_view rawPath)
 {
     std::error_code targetError;
     const auto target { std::filesystem::canonical (std::filesystem::u8path (rawPath), targetError) };
 
     if (targetError.value() == 0)
-        return juce::File { jam::String { std::string_view { target.u8string() } }.toJuceString() };
+        return jam::File { jam::String { std::string_view { target.u8string() } } };
 
-    return juce::File::getCurrentWorkingDirectory().getChildFile (jam::String { rawPath }.toJuceString());
+    return jam::File::getCurrentWorkingDirectory().getChildFile (jam::String { rawPath });
 }
 
-void Paths::applyToFileNames (const juce::File& directory, const std::function<void (std::string_view)>& function)
+void Paths::applyToFileNames (const jam::File& directory, const std::function<void (std::string_view)>& function)
 {
     const std::atomic<bool> shouldStop { false };
     const jam::String fullPath { directory.getFullPathName() };
@@ -602,7 +603,7 @@ void Paths::applyToFileNames (const juce::File& directory, const std::function<v
     if (const auto listing { getDirectoryListing (fullPath, {}, {}, {}, false, false, false, shouldStop) })
     {
         const auto& [displayPaths, entries, hasGitignore, skippedCount] { *listing };
-        juce::ignoreUnused (hasGitignore, skippedCount);
+        jam::ignoreUnused (hasGitignore, skippedCount);
 
         for (const auto& [start, length, entryType, metadata] : entries)
         {
@@ -612,7 +613,7 @@ void Paths::applyToFileNames (const juce::File& directory, const std::function<v
     }
 }
 
-static Paths::Folder getRootFolder (std::string_view rawPathView, const juce::File& rootDirectory, bool isIgnoringRules)
+static Paths::Folder getRootFolder (std::string_view rawPathView, const jam::File& rootDirectory, bool isIgnoringRules)
 {
     std::shared_ptr<const IgnoreRules> rules;
     jam::String relBuffer;
@@ -628,9 +629,9 @@ static Paths::Folder getRootFolder (std::string_view rawPathView, const juce::Fi
     return { jam::String { rootDirectory.getFullPathName() }, std::move (displayBuffer), std::move (relBuffer), displayPrefixSize, std::move (rules) };
 }
 
-std::pair<Paths::Failures, int> Paths::applyToDirectories (const jam::Array<std::pair<std::string_view, juce::File>>& roots,
-                                                           juce::Span<const std::string_view> includeGlobs,
-                                                           juce::Span<const std::string_view> excludeGlobs,
+std::pair<Paths::Failures, int> Paths::applyToDirectories (const jam::Array<std::pair<std::string_view, jam::File>>& roots,
+                                                           jam::Span<const std::string_view> includeGlobs,
+                                                           jam::Span<const std::string_view> excludeGlobs,
                                                            bool isIncludingHidden,
                                                            bool isIgnoringRules,
                                                            const std::function<void (int)>& onWorkerCount,
@@ -642,9 +643,9 @@ std::pair<Paths::Failures, int> Paths::applyToDirectories (const jam::Array<std:
 {
     const std::string_view gitDirectoryName { Id::gitDirectory };
     const std::string_view gitignoreName { Id::gitignoreFile };
-    const auto workingDirectory { juce::File::getCurrentWorkingDirectory() };
+    const auto workingDirectory { jam::File::getCurrentWorkingDirectory() };
 
-    const int workerCount { juce::SystemStats::getNumCpus() };
+    const int workerCount { jam::SystemStats::getNumCpus() };
     onWorkerCount (workerCount);
     jam::Array<Failures> workerFailures;
     workerFailures.resize (workerCount);
@@ -666,24 +667,24 @@ std::pair<Paths::Failures, int> Paths::applyToDirectories (const jam::Array<std:
             if (not shouldStop.load (std::memory_order_relaxed))
             {
                 const auto& [folderFull, folderDisplay, folderRel, displayPrefixSize, folderRules] { folder };
-                juce::ignoreUnused (folderRel, displayPrefixSize, folderRules);
+                jam::ignoreUnused (folderRel, displayPrefixSize, folderRules);
                 auto listing { getDirectoryListing (folderFull, folderDisplay, gitDirectoryName, gitignoreName, isIncludingHidden, isListingEntries, isReadingMetadata, shouldStop) };
 
                 if (listing.has_value())
                 {
                     const auto& [listedDisplayPaths, listedEntries, listedHasGitignore, listedSkippedCount] { *listing };
-                    juce::ignoreUnused (listedDisplayPaths, listedEntries, listedHasGitignore);
+                    jam::ignoreUnused (listedDisplayPaths, listedEntries, listedHasGitignore);
                     workerSkippedCounts.at (workerIndex) += listedSkippedCount;
                     const auto listedFolder { getListedFolder (std::move (folder), std::move (*listing)) };
                     addFolderRanges (listedFolder, addItem);
-                    workerSkippedCounts.at (workerIndex) += applyToListing (workerIndex, listedFolder, juce::Range<int> { 0, entriesPerItem }, shouldStop, includeGlobs, excludeGlobs, maxDepth, isListingEntries, addItem, onFile);
+                    workerSkippedCounts.at (workerIndex) += applyToListing (workerIndex, listedFolder, jam::Range<int> { 0, entriesPerItem }, shouldStop, includeGlobs, excludeGlobs, maxDepth, isListingEntries, addItem, onFile);
                 }
                 else
                 {
                     const auto unreadableDisplayPath { getDirectoryDisplayPath (folderDisplay) };
                     auto& [workerPaths, workerResults] { workerFailures.at (workerIndex) };
                     workerPaths.add (unreadableDisplayPath);
-                    workerResults.add (TextDocument::getReadFailure (workingDirectory.getChildFile (jam::String { unreadableDisplayPath }.toJuceString()), unreadableDisplayPath));
+                    workerResults.add (TextDocument::getReadFailure (workingDirectory.getChildFile (jam::String { unreadableDisplayPath }), unreadableDisplayPath));
                 }
             }
         }
@@ -709,12 +710,12 @@ std::pair<Paths::Failures, int> Paths::applyToDirectories (const jam::Array<std:
     return { std::move (failures), skippedCount };
 }
 
-std::tuple<Paths::Failures, jam::Array<Paths::Entry>, jam::Array<std::pair<std::string_view, juce::File>>> Paths::getClassifiedPaths (juce::Span<const std::string_view> rawPaths)
+std::tuple<Paths::Failures, jam::Array<Paths::Entry>, jam::Array<std::pair<std::string_view, jam::File>>> Paths::getClassifiedPaths (jam::Span<const std::string_view> rawPaths)
 {
     Failures failures;
     auto& [failurePaths, failureResults] { failures };
     jam::Array<Entry> files;
-    jam::Array<std::pair<std::string_view, juce::File>> folders;
+    jam::Array<std::pair<std::string_view, jam::File>> folders;
 
     for (const auto& rawPathView : rawPaths)
     {
@@ -737,7 +738,7 @@ std::tuple<Paths::Failures, jam::Array<Paths::Entry>, jam::Array<std::pair<std::
             }
             else if (targetFile.isDirectory())
             {
-                folders.add (std::pair<std::string_view, juce::File> { rawPathView, std::move (targetFile) });
+                folders.add (std::pair<std::string_view, jam::File> { rawPathView, std::move (targetFile) });
             }
             else
             {
@@ -749,9 +750,9 @@ std::tuple<Paths::Failures, jam::Array<Paths::Entry>, jam::Array<std::pair<std::
     return { std::move (failures), std::move (files), std::move (folders) };
 }
 
-std::tuple<Paths::Failures, jam::Array<Paths::Entry>, int> Paths::getFiles (juce::Span<const std::string_view> rawPaths,
-                                                                            juce::Span<const std::string_view> includeGlobs,
-                                                                            juce::Span<const std::string_view> excludeGlobs,
+std::tuple<Paths::Failures, jam::Array<Paths::Entry>, int> Paths::getFiles (jam::Span<const std::string_view> rawPaths,
+                                                                            jam::Span<const std::string_view> includeGlobs,
+                                                                            jam::Span<const std::string_view> excludeGlobs,
                                                                             bool isIncludingHidden,
                                                                             bool isIgnoringRules,
                                                                             std::optional<int> maxDepth,
@@ -817,14 +818,14 @@ std::tuple<Paths::Failures, jam::Array<Paths::Entry>, int> Paths::getFiles (juce
     return { std::move (failures), std::move (entries), skippedCount };
 }
 
-std::pair<juce::Result, jam::Array<Paths::Entry>> Paths::getReadableFiles (juce::Span<const std::string_view> rawPaths,
-                                                                           juce::Span<const std::string_view> includeGlobs,
-                                                                           juce::Span<const std::string_view> excludeGlobs,
+std::pair<jam::Result, jam::Array<Paths::Entry>> Paths::getReadableFiles (jam::Span<const std::string_view> rawPaths,
+                                                                           jam::Span<const std::string_view> includeGlobs,
+                                                                           jam::Span<const std::string_view> excludeGlobs,
                                                                            bool isIncludingHidden,
                                                                            bool isIgnoringRules)
 {
     auto [pathFailures, entries, skippedCount] { getFiles (rawPaths, includeGlobs, excludeGlobs, isIncludingHidden, isIgnoringRules) };
-    juce::ignoreUnused (skippedCount);
+    jam::ignoreUnused (skippedCount);
     const auto& [failurePaths, failureResults] { pathFailures };
 
     if (not failureResults.isEmpty())
@@ -840,41 +841,41 @@ std::pair<juce::Result, jam::Array<Paths::Entry>> Paths::getReadableFiles (juce:
         return { failureResults.at (firstIndex), jam::Array<Entry> {} };
     }
 
-    return { juce::Result::ok(), std::move (entries) };
+    return { jam::Result::ok(), std::move (entries) };
 }
 
-static juce::File getCarriedCacheFolder()
+static jam::File getCarriedCacheFolder()
 {
-#if JUCE_WINDOWS
-    return juce::File { juce::SystemStats::getEnvironmentVariable ("LOCALAPPDATA", {}) }.getChildFile (jam::String { files::lingLocalCache }.toJuceString());
+#if JAM_WINDOWS
+    return jam::File { jam::SystemStats::getEnvironmentVariable (Id::localAppDataVariable, {}) }.getChildFile (jam::String { files::lingLocalCache });
 #else
-    return juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (jam::String { files::lingCache }.toJuceString());
+    return jam::File::getUserHomeDirectory().getChildFile (jam::String { files::lingCache });
 #endif
 }
 
-static juce::File getCarriedFileInCache (const juce::File& cacheFolder, std::string_view libraryName, std::string_view fileName)
+static jam::File getCarriedFileInCache (const jam::File& cacheFolder, std::string_view libraryName, std::string_view fileName)
 {
-    const auto languageFolders (cacheFolder.getChildFile (jam::String { files::language }.toJuceString()).findChildFiles (juce::File::findDirectories, false));
+    const auto languageFolders (cacheFolder.getChildFile (jam::String { files::language }).findChildFiles (jam::File::TypesOfFileToFind::findDirectories, false));
 
     for (const auto& languageFolder : languageFolders)
     {
-        const auto carriedFile { languageFolder.getChildFile (jam::String { libraryName }.toJuceString()).getChildFile (jam::String { fileName }.toJuceString()) };
+        const auto carriedFile { languageFolder.getChildFile (jam::String { libraryName }).getChildFile (jam::String { fileName }) };
 
         if (carriedFile.existsAsFile())
             return carriedFile;
     }
 
-    return juce::File {};
+    return jam::File {};
 }
 
-juce::File Paths::getCarriedFile (std::string_view libraryName, std::string_view fileName)
+jam::File Paths::getCarriedFile (std::string_view libraryName, std::string_view fileName)
 {
-    const auto configuredFile { juce::File::getSpecialLocation (juce::File::userHomeDirectory)
-                                    .getChildFile (jam::String { files::lingConfig }.toJuceString())
-                                    .getChildFile (jam::String { files::language }.toJuceString())
-                                    .getChildFile (jam::String { libraryName }.toJuceString())
-                                    .getChildFile (jam::String { files::libraryBuild }.toJuceString())
-                                    .getChildFile (jam::String { fileName }.toJuceString()) };
+    const auto configuredFile { jam::File::getUserHomeDirectory()
+                                    .getChildFile (jam::String { files::lingConfig })
+                                    .getChildFile (jam::String { files::language })
+                                    .getChildFile (jam::String { libraryName })
+                                    .getChildFile (jam::String { files::libraryBuild })
+                                    .getChildFile (jam::String { fileName }) };
 
     if (configuredFile.existsAsFile())
         return configuredFile;

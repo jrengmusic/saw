@@ -37,11 +37,11 @@ static std::pair<bool, int> getPlainNumber (std::string_view field)
     return getNumber (field);
 }
 
-static juce::Range<int> getClampedRange (int startLine, int endLine, int lineCount)
+static jam::Range<int> getClampedRange (int startLine, int endLine, int lineCount)
 {
     const int firstSelected { std::max (startLine, firstLine) };
     const int lastSelected { std::min (endLine, lineCount) };
-    return juce::Range<int> { firstSelected, std::max (lastSelected + firstLine, firstSelected) };
+    return jam::Range<int> { firstSelected, std::max (lastSelected + firstLine, firstSelected) };
 }
 
 static std::pair<bool, int> getStartLine (std::string_view startText, int lineCount)
@@ -80,7 +80,7 @@ static std::pair<bool, int> getContextSize (std::string_view contextText)
     return getNumber (contextText);
 }
 
-static std::pair<bool, juce::Range<int>> getBackwardRange (std::string_view startText, std::string_view endText, int lineCount)
+static std::pair<bool, jam::Range<int>> getBackwardRange (std::string_view startText, std::string_view endText, int lineCount)
 {
     const auto [isValid, fromEndCount] { getNumber (endText.substr (signLength)) };
 
@@ -94,7 +94,7 @@ static std::pair<bool, juce::Range<int>> getBackwardRange (std::string_view star
     return { isStartValid, getClampedRange (startLine - fromEndCount, startLine, lineCount) };
 }
 
-static std::pair<bool, juce::Range<int>> getColonRange (const Fields& fields, bool hasContext, int lineCount)
+static std::pair<bool, jam::Range<int>> getColonRange (const Fields& fields, bool hasContext, int lineCount)
 {
     const auto& [startText, endText, contextText] { fields };
 
@@ -130,7 +130,7 @@ static std::optional<Fields> getFields (std::string_view rangeText)
     return std::nullopt;
 }
 
-static std::pair<bool, juce::Range<int>> getSingleRange (std::string_view rangeText, int lineCount)
+static std::pair<bool, jam::Range<int>> getSingleRange (std::string_view rangeText, int lineCount)
 {
     if (startsWithSign (rangeText, fromEndSign))
         return { false, {} };
@@ -139,7 +139,7 @@ static std::pair<bool, juce::Range<int>> getSingleRange (std::string_view rangeT
     return { isValid, getClampedRange (lineNumber, lineNumber, lineCount) };
 }
 
-static std::pair<bool, juce::Range<int>> getParsedRange (std::string_view rangeText, int lineCount)
+static std::pair<bool, jam::Range<int>> getParsedRange (std::string_view rangeText, int lineCount)
 {
     const size_t colonCount { jam::simd::countByte (rangeText.data(), rangeText.size(), colonSign) };
 
@@ -171,24 +171,24 @@ int PageRanges::getLineCount (std::string_view bytes) noexcept
     return static_cast<int> (newlineCount) + static_cast<int> (isPartialLine);
 }
 
-std::pair<juce::Result, juce::Range<int>> PageRanges::getLineRange (std::string_view rangeText, int lineCount)
+std::pair<jam::Result, jam::Range<int>> PageRanges::getLineRange (std::string_view rangeText, int lineCount)
 {
     const auto [isValid, lineRange] { getParsedRange (rangeText, lineCount) };
 
     if (isValid)
-        return { juce::Result::ok(), lineRange };
+        return { jam::Result::ok(), lineRange };
 
-    return { Stdio::fail (text::Diagnostics::failLineRangeInvalid, rangeText), juce::Range<int> {} };
+    return { Stdio::fail (text::Diagnostics::failLineRangeInvalid, rangeText), jam::Range<int> {} };
 }
 
-static juce::Range<int> getAllLines (int lineCount)
+static jam::Range<int> getAllLines (int lineCount)
 {
-    return juce::Range<int> { firstLine, lineCount + firstLine };
+    return jam::Range<int> { firstLine, lineCount + firstLine };
 }
 
-std::pair<juce::Result, jam::Array<juce::Range<int>>> PageRanges::getRanges (juce::Span<const std::string_view> rangeTexts, int lineCount)
+std::pair<jam::Result, jam::Array<jam::Range<int>>> PageRanges::getRanges (jam::Span<const std::string_view> rangeTexts, int lineCount)
 {
-    jam::Array<juce::Range<int>> lineRanges;
+    jam::Array<jam::Range<int>> lineRanges;
 
     if (rangeTexts.empty())
         lineRanges.add (getAllLines (lineCount));
@@ -198,19 +198,19 @@ std::pair<juce::Result, jam::Array<juce::Range<int>>> PageRanges::getRanges (juc
         const auto [rangeStatus, lineRange] { getLineRange (rangeText, lineCount) };
 
         if (rangeStatus.failed())
-            return { rangeStatus, jam::Array<juce::Range<int>> {} };
+            return { rangeStatus, jam::Array<jam::Range<int>> {} };
 
         lineRanges.add (lineRange);
     }
 
-    return { juce::Result::ok(), getUnion (std::move (lineRanges)) };
+    return { jam::Result::ok(), getUnion (std::move (lineRanges)) };
 }
 
-jam::Array<juce::Range<int>> PageRanges::getUnion (jam::Array<juce::Range<int>> lineRanges)
+jam::Array<jam::Range<int>> PageRanges::getUnion (jam::Array<jam::Range<int>> lineRanges)
 {
     std::sort (lineRanges.begin(), lineRanges.end(),
-               [] (const juce::Range<int>& first, const juce::Range<int>& second) { return first.getStart() < second.getStart(); });
-    jam::Array<juce::Range<int>> merged;
+               [] (const jam::Range<int>& first, const jam::Range<int>& second) { return first.getStart() < second.getStart(); });
+    jam::Array<jam::Range<int>> merged;
 
     for (const auto& lineRange : lineRanges)
     {
@@ -226,19 +226,19 @@ jam::Array<juce::Range<int>> PageRanges::getUnion (jam::Array<juce::Range<int>> 
     return merged;
 }
 
-bool PageRanges::isGapBetween (juce::Range<int> previousRange, juce::Range<int> nextRange) noexcept
+bool PageRanges::isGapBetween (jam::Range<int> previousRange, jam::Range<int> nextRange) noexcept
 {
     return nextRange.getStart() > previousRange.getEnd();
 }
 
-std::string_view PageRanges::getRangeBytes (std::string_view bytes, juce::Range<int> lineRange)
+std::string_view PageRanges::getRangeBytes (std::string_view bytes, jam::Range<int> lineRange)
 {
     const auto startOffset { getLineOffset (bytes, lineRange.getStart()) };
     const auto endOffset { getLineOffset (bytes, lineRange.getEnd()) };
     return bytes.substr (startOffset, endOffset - startOffset);
 }
 
-jam::String PageRanges::getJoinedBytes (std::string_view bytes, const jam::Array<juce::Range<int>>& lineRanges)
+jam::String PageRanges::getJoinedBytes (std::string_view bytes, const jam::Array<jam::Range<int>>& lineRanges)
 {
     jam::String joined;
 
@@ -250,7 +250,7 @@ jam::String PageRanges::getJoinedBytes (std::string_view bytes, const jam::Array
 
 int PageRanges::getNumberOfLine (const jam::Array<int>& originalNumbers, int lineIndex)
 {
-    if (jam::Math::isPositiveAndBelow (lineIndex, originalNumbers.size()))
+    if (jam::isPositiveAndBelow (lineIndex, originalNumbers.size()))
         return originalNumbers.at (lineIndex);
 
     return lineIndex + firstLine;
@@ -272,7 +272,7 @@ jam::Array<int> PageRanges::getNonblankNumbers (std::string_view text, int lineC
     jam::Array<int> numbers;
     int nonblankCount { 0 };
 
-    TextDocument::applyToLines (text, juce::Range<int> { firstLine, lineCount + firstLine },
+    TextDocument::applyToLines (text, jam::Range<int> { firstLine, lineCount + firstLine },
                                 [&numbers, &nonblankCount] (int, std::string_view line)
     {
         if (not line.empty())
@@ -299,7 +299,7 @@ int PageRanges::getLineChange (const jam::Array<int>& documentChanges, int lineN
 {
     const int changeIndex { lineNumber - firstLine };
 
-    if (jam::Math::isPositiveAndBelow (changeIndex, documentChanges.size()))
+    if (jam::isPositiveAndBelow (changeIndex, documentChanges.size()))
         return documentChanges.at (changeIndex);
 
     return map::LineChange::none;
@@ -318,14 +318,14 @@ jam::Array<int> PageRanges::getShownChanges (const jam::Array<int>& documentChan
     return changes;
 }
 
-juce::Range<int> PageRanges::getContextRange (int lineNumber, int diffContext, int lineCount)
+jam::Range<int> PageRanges::getContextRange (int lineNumber, int diffContext, int lineCount)
 {
-    return juce::Range<int> { std::max (firstLine, lineNumber - diffContext), std::min (lineCount, lineNumber + diffContext) + firstLine };
+    return jam::Range<int> { std::max (firstLine, lineNumber - diffContext), std::min (lineCount, lineNumber + diffContext) + firstLine };
 }
 
-jam::Array<juce::Range<int>> PageRanges::getChangedRanges (const jam::Array<int>& shownChanges, int diffContext, int lineCount)
+jam::Array<jam::Range<int>> PageRanges::getChangedRanges (const jam::Array<int>& shownChanges, int diffContext, int lineCount)
 {
-    jam::Array<juce::Range<int>> ranges;
+    jam::Array<jam::Range<int>> ranges;
     int lineNumber { firstLine };
 
     for (const auto change : shownChanges)

@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Arguments.h"
 #include "Input.h"
 #include "Stdio.h"
@@ -13,7 +12,7 @@ struct Page
      *
      *  @return The parsed arguments. Their status holds any parse failure.
      */
-    static Arguments getArguments (juce::Span<const std::string_view> argumentList);
+    static Arguments getArguments (jam::Span<const std::string_view> argumentList);
 
     /** @brief Runs page: a one-shot option is answered first, then an options failure is returned, and otherwise the pages are shown.
      *

@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Arguments.h"
 #include "Paths.h"
 #include "Stdio.h"
@@ -15,7 +14,7 @@ public:
      *
      *  @return Ok paired with the filter, or a parse failure paired with nullptr.
      */
-    static std::pair<juce::Result, std::unique_ptr<EntryFilter>> create (const Arguments& arguments);
+    static std::pair<jam::Result, std::unique_ptr<EntryFilter>> create (const Arguments& arguments);
 
     /** @brief Constructs an EntryFilter from parsed type, size, and time constraints.
      *
@@ -25,9 +24,9 @@ public:
      *  @param newChangedBeforeMilliseconds Upper modification-time cutoff in Unix milliseconds, if set.
      */
     EntryFilter (jam::Array<Paths::EntryType> newEntryTypes,
-                 jam::Array<juce::Range<juce::int64>> newSizeRanges,
-                 std::optional<juce::int64> newChangedWithinMilliseconds,
-                 std::optional<juce::int64> newChangedBeforeMilliseconds);
+                 jam::Array<jam::Range<int64_t>> newSizeRanges,
+                 std::optional<int64_t> newChangedWithinMilliseconds,
+                 std::optional<int64_t> newChangedBeforeMilliseconds);
 
     /** @brief Checks whether a listed entry satisfies every active constraint.
      *
@@ -53,11 +52,11 @@ private:
     /** @brief Allowed entry types. */
     jam::Array<Paths::EntryType> entryTypes;
     /** @brief Byte-size ranges a file must satisfy. */
-    jam::Array<juce::Range<juce::int64>> sizeRanges;
+    jam::Array<jam::Range<int64_t>> sizeRanges;
     /** @brief Lower modification-time cutoff in Unix milliseconds. */
-    std::optional<juce::int64> changedWithinMilliseconds;
+    std::optional<int64_t> changedWithinMilliseconds;
     /** @brief Upper modification-time cutoff in Unix milliseconds. */
-    std::optional<juce::int64> changedBeforeMilliseconds;
+    std::optional<int64_t> changedBeforeMilliseconds;
 };
 
 /** @brief Implements the `saw find --files` file-listing mode.
@@ -78,5 +77,5 @@ struct FindFiles
      *
      *  @return Ok when no list-only flag is present, otherwise a failure naming the first flag.
      */
-    static juce::Result getListOnlyFailure (const Arguments& arguments);
+    static jam::Result getListOnlyFailure (const Arguments& arguments);
 };

@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 
 /** @brief Converts bytes of text to the forms that a listing shows: the visible notation, sanitized text, expanded tabs, squeezed lines, and decoded UTF-16. */
 class NonPrintable

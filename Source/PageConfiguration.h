@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Arguments.h"
 #include "Input.h"
 
@@ -26,25 +25,25 @@ public:
      *
      *  @return The config file. It may not exist.
      */
-    juce::File getConfigFile() const;
+    jam::File getConfigFile() const;
 
     /** @brief Returns the config folder, from the config-directory variable, else from the XDG config home, else from the home folder.
      *
      *  @return The config folder.
      */
-    juce::File getConfigDirectory() const;
+    jam::File getConfigDirectory() const;
 
     /** @brief Returns the page library file that the carried library build provides for this platform.
      *
      *  @return The library file, or an empty File when none is carried.
      */
-    static juce::File getPageLibraryFile();
+    static jam::File getPageLibraryFile();
 
     /** @brief Returns the theme folder, which is the themes folder of the config folder.
      *
      *  @return The theme folder. It may not exist.
      */
-    juce::File getThemeFolder() const;
+    jam::File getThemeFolder() const;
 
     /** @brief Returns the style sheet text of a theme. The theme folder is searched first, then the page library folder.
      *
@@ -62,9 +61,9 @@ public:
 
 private:
     /** @brief The config folder. */
-    const juce::File configDirectory;
+    const jam::File configDirectory;
     /** @brief The config file. */
-    const juce::File configFile;
+    const jam::File configFile;
     /** @brief Input owning the bytes of the config file so unquoted option views remain valid. */
     const std::unique_ptr<Input> configInput;
     /** @brief The option texts of the config file and of the environment. They own the strings that argumentList views. */

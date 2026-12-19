@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Arguments.h"
 #include "Pattern.h"
 #include "Stdio.h"
@@ -20,7 +19,7 @@ public:
      *  @param newAfterLine     Matches are taken only on lines that are numbered after this line.
      *  @param newLineRange     One-based half-open range of lines that the search covers.
      */
-    Search (const Arguments& arguments, int newBeforeContext, int newAfterContext, int newAfterLine, juce::Range<int> newLineRange);
+    Search (const Arguments& arguments, int newBeforeContext, int newAfterContext, int newAfterLine, jam::Range<int> newLineRange);
 
     /** @brief Searches bytes that are already in memory.
      *
@@ -35,7 +34,7 @@ public:
      *
      *  @return Status result, the number of matching lines, and the output documents.
      */
-    std::tuple<juce::Result, int, Stdio::Documents> run (std::string_view bytes,
+    std::tuple<jam::Result, int, Stdio::Documents> run (std::string_view bytes,
                                                          std::string_view displayPath,
                                                          const Pattern& pattern,
                                                          jam::RegExpAutomaton& automaton,
@@ -58,7 +57,7 @@ public:
      *
      *  @return Status result, the number of matching lines, and the output documents.
      */
-    std::tuple<juce::Result, int, Stdio::Documents> runFile (const juce::File& file,
+    std::tuple<jam::Result, int, Stdio::Documents> runFile (const jam::File& file,
                                                              std::string_view displayPath,
                                                              const Pattern& pattern,
                                                              jam::RegExpAutomaton& automaton,
@@ -75,7 +74,7 @@ public:
      *  @return Status result, the number of matching lines, the output documents, and the number of
      *          bytes read from standard input.
      */
-    std::tuple<juce::Result, int, Stdio::Documents, size_t> runStream (const Pattern& pattern) const;
+    std::tuple<jam::Result, int, Stdio::Documents, size_t> runStream (const Pattern& pattern) const;
 
     /** @brief Reports whether the search needs no context lines.
      *
@@ -97,7 +96,7 @@ private:
      *          bytes of the input that the result depends on. A NUL byte after that point does not
      *          make the input binary.
      */
-    std::tuple<juce::Result, int, jam::String, size_t> runLines (std::string_view bytes,
+    std::tuple<jam::Result, int, jam::String, size_t> runLines (std::string_view bytes,
                                                                  std::string_view displayPath,
                                                                  const Pattern& pattern,
                                                                  jam::RegExpAutomaton& automaton,
@@ -121,7 +120,7 @@ private:
      *
      *  @return Status result, the number of matching lines, and the output documents, one for each chunk.
      */
-    std::tuple<juce::Result, int, Stdio::Documents> runChunks (std::string_view bytes,
+    std::tuple<jam::Result, int, Stdio::Documents> runChunks (std::string_view bytes,
                                                                std::string_view displayPath,
                                                                const Pattern& pattern,
                                                                bool isExplicit,
@@ -138,7 +137,7 @@ private:
      *
      *  @return Status result, zero matches, and the output documents.
      */
-    std::tuple<juce::Result, int, Stdio::Documents> getEmptyFileOutcome (std::string_view displayPath,
+    std::tuple<jam::Result, int, Stdio::Documents> getEmptyFileOutcome (std::string_view displayPath,
                                                                          bool isExplicit,
                                                                          bool isShowingPathPrefix) const;
 
@@ -188,5 +187,5 @@ private:
     int afterLine { 0 };
 
     /** @brief One-based half-open range of lines that the search covers. */
-    juce::Range<int> lineRange;
+    jam::Range<int> lineRange;
 };

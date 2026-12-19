@@ -1,12 +1,12 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 
-/** @brief juce::OutputStream over one descriptor, buffered for small writes.
+/** @brief jam::OutputStream over one descriptor, buffered for small writes.
  *
  *  The platform calls stay in this class, so callers see one result on every platform. The
  *  stream is not seekable.
  */
-class StandardStream : public juce::OutputStream
+class StandardStream : public jam::OutputStream
 {
 public:
     /** @brief Descriptor of standard input. */
@@ -28,7 +28,7 @@ public:
      *
      *  @return The number of bytes read, 0 at the end of the stream, or a negative value on error.
      */
-    static juce::int64 read (char* destination, size_t maximumSize);
+    static int64_t read (char* destination, size_t maximumSize);
 
     /** @brief Checks whether a descriptor is connected to an interactive terminal.
      *
@@ -54,7 +54,7 @@ public:
      *
      *  @return The status of the stream, ok while no write has failed.
      */
-    const juce::Result& getStatus() const noexcept;
+    const jam::Result& getStatus() const noexcept;
 
     /** @brief Writes the buffered bytes to the descriptor. */
     void flush() override;
@@ -63,13 +63,13 @@ public:
      *
      *  @return Always 0.
      */
-    juce::int64 getPosition() override;
+    int64_t getPosition() const override;
 
     /** @brief Not supported: the descriptor is not seekable. The call asserts in debug builds.
      *
      *  @return Always false.
      */
-    bool setPosition (juce::int64) override;
+    bool setPosition (int64_t) override;
 
     /** @brief Buffers a write that fits, and sends a larger one straight to the descriptor after a flush.
      *
@@ -97,7 +97,7 @@ private:
      *
      *  @return The number of bytes written, 0 when the descriptor took none, or a negative value on error. A closed pipe is an error with errno EPIPE.
      */
-    juce::int64 writeBytes (const char* source, size_t size);
+    int64_t writeBytes (const char* source, size_t size);
 
     /** @brief Writes all of the text, and marks the stream closed after a write that did not complete.
      *
@@ -109,7 +109,7 @@ private:
     const int descriptor;
 
     /** @brief Holds small writes, so that one flush makes one platform call. */
-    juce::HeapBlock<char> buffer { bufferSize };
+    jam::MemoryBlock buffer { bufferSize };
 
     /** @brief Number of bytes held in buffer. */
     size_t numInBuffer { 0 };
@@ -118,7 +118,7 @@ private:
     bool isClosed { false };
 
     /** @brief The first failure of the stream, or ok. */
-    juce::Result status { juce::Result::ok() };
+    jam::Result status { jam::Result::ok() };
 
-    JUCE_DECLARE_NON_COPYABLE (StandardStream)
+    JAM_DECLARE_NON_COPYABLE (StandardStream)
 };

@@ -78,38 +78,37 @@ Every design decision in this specification rests on ARCHITECT's verbatim ruling
 - **Language:** C++17 (`CMAKE_CXX_STANDARD 17`).
 - **Project Skeleton:** Run `cast INIT.md ~/Documents/Poems/dev/saw` in `~/Documents/Poems/dev/archetype/cli` (`ARCHETYPE.md:93`). Then add the generation layer in the shape of `~/Documents/Poems/dev/scout/cast/`: `identifiers.md`, `text.md`, `banner.md`, `files.md`, `source.cast`, and the matching rows of `cast/spell.md` (`"Run cast INIT.md ~/Documents/Poems/dev/saw from archetype/cli. Then add the generation layer (identifiers/text/banner/files/source.cast + spell.md rows) to saw, in the same shape as scout/cast/"`).
 - **Build System:** `cast`-generated `CMakeLists.txt`, CMake 3.25+, Ninja, Release LTO (`-O3 -flto`, `-dead_strip` on macOS). Edit `project-info.md`, run `cast`, then configure. Never edit `CMakeLists.txt` by hand.
-- **Frameworks:** JUCE `8.0.17` + JAM (`jam_core` for runtime operations; `jam_syntax_tree` and `jam_git` for the runtime; `jam_tui` renders the `--help` frames at build time: `"i still like the HELP page. it's our identity. ~10mb still acceptable."`). The page renderer is the page library of ling, and the languages come from its token library (§5.10). saw holds no renderer, no language, and no theme.
-- **Linked modules of saw (`## program module` table of `project-info.md`):** `juce_core`, `juce_cryptography` (for `juce::SHA256`), `juce_data_structures`, `juce_events`, `jam_core`, `jam_data_structures`, `jam_terminal`, `jam_syntax_tree` and `jam_git` (for `page`, §5.10), `jam_model_context_protocol` (for `--mcp`, §5.8). Besides the C and C++ system libraries, saw loads only CoreFoundation and CoreServices on macOS. `jam_core` declares them (`OSXFrameworks`), because the macOS `jam::File::Watcher` of `page --follow` uses FSEvents (`"Allow CF + CoreServices"`). No GUI framework is loaded (`JUCE_USE_FOUNDATION=0`). The parts of the JAM modules that use a GUI module compile only when that module is linked (`JUCE_MODULE_AVAILABLE_*`). The two tables below list the modules of the `saw_HelpFrames` target, a build tool that is not installed.
-- **Linked JUCE modules (`## juce module` table of `project-info.md`):** the six rows of `~/Documents/Poems/dev/scout/project-info.md:108-113` (`juce_core`, `juce_data_structures`, `juce_events`, `juce_graphics`, `juce_gui_basics`, `juce_audio_processors`), plus `juce_cryptography` for `juce::SHA256`. scout links `jam_gui`, whose declaration lists `juce_animation` (`~/Documents/Poems/dev/jam/jam_gui/jam_gui.h:9`), and scout builds without that row. Thus the table does not restate it.
-- **Linked JAM modules (closure of `jam_tui`):** `jam_core`, `jam_document`, `jam_markdown`, `jam_freetype`, `jam_graphics`, `jam_data_structures`, `jam_web` (`saw/project-info.md:122-134`), `jam_style`, `jam_gui`, `jam_mermaid_diagram`, `jam_markdown_graphics`, `jam_terminal`, `jam_tui`.
+- **Frameworks:** Pure JAM (`jam_core` for runtime operations; `jam_cryptography`, `jam_data_structures`, `jam_events`, `jam_terminal`, `jam_syntax_tree`, `jam_git`, and `jam_model_context_protocol` for the runtime; `jam_tui` renders the `--help` frames at build time: `"i still like the HELP page. it's our identity. ~10mb still acceptable."`). The page renderer is the page library of ling, and the languages come from its token library (§5.10). saw holds no renderer, no language, and no theme.
+- **Linked modules of saw (`## modules` table of `project-info.md`):** `jam_core`, `jam_cryptography` (for `jam::Sha256`), `jam_events`, `jam_data_structures`, `jam_terminal`, `jam_syntax_tree`, `jam_git` (for `page`, §5.10), and `jam_model_context_protocol` (for `--mcp`, §5.8). Besides the C and C++ system libraries, saw loads only CoreFoundation, CoreServices, IOKit, and Security on macOS (`jam_core` and `jam_events` `OSXFrameworks`, because the macOS `jam::File::Watcher` of `page --follow` uses FSEvents: `"Allow CF + CoreServices"`). No GUI framework is loaded. The parts of the JAM modules that use a GUI module compile only when that module is linked (`JAM_MODULE_AVAILABLE_*`). The `## help modules` table lists the additional modules of the `saw_HelpFrames` target, a build tool that is not installed.
+- **Additional JAM modules of `saw_HelpFrames` (`## help modules` table of `project-info.md`):** `jam_document`, `jam_web`, `jam_style`, `jam_markdown`, `jam_graphics`, `jam_gui_basics`, `jam_mermaid_diagram`, `jam_markdown_graphics`, `jam_tui`.
 - **Platforms:** macOS (ARM64 and x86_64) and Windows (x64, MSVC / clang-cl).
 - **Primary Dependencies (OOTB):**
-  - `Input` for file reads on macOS and Windows: `juce::MemoryMappedFile` (`readOnly`) for a file above 256 KB, and `juce::FileInputStream` for a smaller one, for a file that cannot be mapped, and for every file that a verb writes (`"i think juce already have ootb for mmap, swap, etc"`, `"why not crossplatfrom using juce? and jam?"`). `std::filesystem::file_size` gives the size and refuses a named pipe, a socket and a device before the open, because `juce::File::existsAsFile` accepts a named pipe. A folder is refused there on macOS and at the open on Windows. `/dev/null` is an empty file. A file that becomes shorter during a read gives no fault: on macOS a missing byte of the map reads as NUL, and the file is then binary (§4.5). Windows refuses to shorten a mapped file. A regular file on standard input is mapped from its descriptor on macOS.
-  - `jam::File::swapFiles` for the atomic exchange of a target and its blob. Where it is not possible: `juce::TemporaryFile` (`useHiddenFile`) with `jam::File::moveFileTo` or `jam::File::replaceFileIn` (`"i think juce already have ootb for mmap, swap, etc"`). `juce::FileOutputStream::flush()` returns `void`, so SAW reads `getStatus()` after `flush()`.
-  - Parallel directory walks via `std::filesystem::directory_iterator` on macOS and Windows, skipping `.git` and ignored directories without descending (`"why not crossplatfrom using juce? and jam?"`). `juce::DirectoryEntry` has no entry type, so it cannot skip a named pipe or a symbolic link.
+  - `Input` for file reads on macOS and Windows: `jam::MemoryMappedFile` (`readOnly`) for a file above 256 KB, and `jam::FileInputStream` for a smaller one, for a file that cannot be mapped, and for every file that a verb writes (`"i think juce already have ootb for mmap, swap, etc"`, `"why not crossplatfrom using juce? and jam?"`). `std::filesystem::file_size` gives the size and refuses a named pipe, a socket and a device before the open, because `jam::File::existsAsFile` accepts a named pipe. A folder is refused there on macOS and at the open on Windows. `/dev/null` is an empty file. A file that becomes shorter during a read gives no fault: on macOS a missing byte of the map reads as NUL (`MAP_RESILIENT_MEDIA`), and the file is then binary (§4.5). Windows refuses to shorten a mapped file. A regular file on standard input is mapped from its descriptor on macOS.
+  - `jam::File::swapFiles` for the atomic exchange of a target and its blob. Where it is not possible: `jam::TemporaryFile` (`OptionFlags::useHiddenFile`) with `jam::File::moveFileTo` or `jam::File::replaceFileIn` (`"i think juce already have ootb for mmap, swap, etc"`). `jam::FileOutputStream::flush()` returns `void`, so SAW reads `getStatus()` after `flush()`.
+  - Parallel directory walks via `std::filesystem::directory_iterator` on macOS and Windows, skipping `.git` and ignored directories without descending (`"why not crossplatfrom using juce? and jam?"`), so named pipes and symbolic links are skipped by entry type.
   - Lock-free `Jobs::runRecursive` (atomics and `std::thread` workers) for the directory walk: each item is one folder, or one range of the entries of a listed folder, and it adds its subfolders as items. `Find` fuses the walk and the search.
   - Lock-free `Jobs::run` (`std::atomic<int>` + `std::thread` workers, direct calling-thread execution for `count == 1`) for parallel work on files and on the chunks of one large file.
   - No lock anywhere. Each worker owns its state and its result slot. The undo cache publishes by one move of a complete record (§6.3).
-  - `juce::SHA256` for content and transaction hashes.
-  - Raw UTF-8 views (`juce::Span<const std::string_view>`) parsed by `Arguments` for the command line (avoiding `juce::ArgumentList` whitespace trimming, empty-argument removal, and short-option matching defects).
+  - `jam::Sha256` (`jam_cryptography`) for content and transaction hashes.
+  - Raw UTF-8 views (`jam::Span<const std::string_view>`) parsed by `Arguments` for the command line (avoiding `jam::ArgumentList` whitespace trimming, empty-argument removal, and short-option matching defects).
   - `jam::simd` (`findByte`, `findBytePair`, `findAnyByte`, `findFingerprint`, `countByte`) and `jam::LiteralSet` for SIMD scanning. A literal search looks for its two rarest bytes. A set of literals uses one fingerprint pass.
   - `jam::RegExp` (extended in `jam_core` with offset-based `findNext` returning match spans and captures: `"Literal default + -r regex (extend jam::RegExp with findNext/spans) + recursive dir walk skipping .git/.gitignore"`).
   - `jam::RegExpProgram` and `jam::RegExpAutomaton` for matching in linear time (§4.8).
   - `jam::JsonDocument` and `jam::JsonWriter` for `patch` inputs and undo metadata.
   - `jam::TerminalPage` and `jam::MarkdownDocument` in `saw_HelpFrames`, for the help frames. saw prints the embedded frames.
 - **Result of a verb:** a list of `TextDocument` (a `jam::Document`), the failures, and the exit code. The text of a Document is created one time, or it is borrowed from the input. The terminal and the MCP reply read it in place (`"why not the AST just using jam::Document"`, `"i have never approved copying"`).
-- **Test runtime:** Neovim 0.10 or later (`vim.system` exists since 0.10). The runner is `nvim --headless -l test/run.lua` (§10).
+- **Test runtime:** Bun TypeScript (`bun test`). The runner is `test/run.test.ts` backed by `test/cases.ts` and `test/lanes.ts` (§10).
 - **Benchmark runtime:** `scout` (§10.3).
 
 ### Architecture Constraints
 
 - ✅ Render every help frame and the erase sequence at build time, in the target `saw_HelpFrames`. The frames are binary data of saw.
 - ✅ Run saw in plain `int main (int argc, char* argv[])` with zero GUI initialization.
-- ✅ Use one mechanism for macOS and Windows: JAM first, then JUCE, then the C++17 standard library.
+- ✅ Use one mechanism for macOS and Windows: JAM first, then the C++17 standard library.
 - ✅ Erase the screen only on the help path (§4.1).
 - ✅ Check every `FileOutputStream` write result and the stream status after `flush()` before an exchange, a move, or `jam::File::replaceFileIn`.
 - ✅ Follow BLESSED (`MANIFESTO.md`), `CODING.md`, and `NAMES.md`.
-- ❌ Never call `juce::File::replaceWithData()` (it deletes 0-byte targets and ignores `appendData()` errors).
+- ❌ Never call `jam::File::replaceWithData()` (it deletes 0-byte targets and ignores `appendData()` errors).
 - ❌ Never spawn external subprocesses (`sed`, `awk`, `grep`, `diff`, `cmp`, `cp`, or any version-control program). The `--pager` option of `saw page` starts no pager.
 - ❌ Never write files on a default run without `--apply` (`"why not we make it always dry run by default. so destructive edit must be explicit."`).
 - ❌ Never store persistent daemon state or repository-local cache files.
@@ -300,7 +299,7 @@ Every mutating dry-run writes unified diff hunks to `stdout`:
 - A range that holds exactly one line writes its start line only: `@@ -1 +1 @@`.
 - A range that holds zero lines writes `<line>,0`, where `<line>` is the number of the line before the range: an insertion after line 3 writes `@@ -3,0 +4 @@`, and an insertion into an empty file writes `@@ -0,0 +1 @@`.
 - A last line that has no line ending is followed by the line `\ No newline at end of file`.
-- Each diff line carries the original line text without its line ending. Each diff line ends with `\n`.
+- Each diff line carries its original bytes up to `\n`, preserving any `\r` before the diff `\n` (matching `diff -u`).
 - Runtime evidence for these rules: `diff -U0` and `diff -u` output of the system `diff` ("Apple diff (based on FreeBSD diff)") on 2026-11-22, which writes `@@ -3,0 +4 @@`, `@@ -0,0 +1 @@`, `@@ -1 +1 @@`, and `\ No newline at end of file`.
 - After all file hunks, dry-run prints one summary footer line:
   - When edits > 0: `saw: dry-run — <E> edit(s) in <F> file(s); nothing written. Pass --apply --expect <E> to write.`
@@ -544,6 +543,7 @@ Mutating flags (`--delete`, `--replace`, `--insert-before`, `--insert-after`) ar
 - **`--verify-hash` mismatch:** Fail before any write with exit `2`: `saw: hash mismatch at <path>:<A>: expected <expected>, got <actual>`.
 - **Multiple mutating flags together:** Fail with exit `2`: `saw: specify at most one of --delete, --replace, --insert-before, --insert-after`.
 - **Pure insertion (`--insert-after`):** Counts as `1` edit (fixes `diff | grep -c '^<'` counting `0`).
+- **Multi-file read mode:** When SAW reads more than one file, every emitted line starts with `<path>:` before any line-number or hash prefix. SAW writes `\n` after an unterminated final line when another file follows. Single-file read and stdin omit `<path>:`.
 
 #### Error Handling
 
@@ -742,7 +742,7 @@ saw undo --list
 - **Rollback of a failed restore fails:** Print `saw: undo failed for <path>: <reason>; rollback failed for <paths>; backup kept in <folder>` to stderr and exit `2`.
 - **Unknown `<tx-id>`:** Print `saw: unknown transaction: <tx-id>` to stderr and exit `2`.
 - **File modified after `--apply` (hash drift):** Refuse restoration before writing any file, print `saw: cannot undo <tx-id>: <path> changed since apply (pass --force to overwrite)` to stderr, and exit `2`.
-- **Target file deleted after `--apply`:** Under default check, fail with hash drift (`<path> missing since apply`). Under `--force`, recreate the file with original bytes via `juce::TemporaryFile`.
+- **Target file deleted after `--apply`:** Under default check, fail with hash drift (`<path> missing since apply`). Under `--force`, recreate the file with original bytes via `jam::TemporaryFile`.
 
 #### Error Handling
 
@@ -947,7 +947,7 @@ No lock exists. Ownership is one exclusive creation. The creation of a name that
 2. **Stage phase:** Create `pending/<tx-id>.json` exclusively. The hex id is the microsecond of the second. When `pending/<tx-id>.json` or `undo/<tx-id>.json` exists, the id advances by 1 and the creation runs again. Then write the record, with one `preHash` and one `postHash` for each file, and every `blobs/<tx-id>-<i>.blob`, in parallel. Flush each file. When the target and the cache are on one volume of a system with an atomic file exchange (macOS), the blob holds the planned bytes and the metadata of the target. When the group of the target folder differs from the group of the cache, SAW creates the blob in the target folder and moves it. In every other case the blob holds the pre-edit bytes. A pending record that is not complete, or whose blobs do not all exist, is a transaction that changed no file. `undo --list` does not list it, so a reader never sees a partial transaction.
 3. **Commit phase:** Release every mapping of a target. For each file `0..M-1`:
    - **Exchange:** exchange the target and its blob in one system call. Thus the original file becomes the backup, and no byte of it is copied. Verify that the bytes of the blob equal the pre-edit bytes: a write by another process before the exchange is found here, and SAW exchanges the files back. Verify that the bytes of the target equal the planned bytes.
-   - **Replace** (no exchange on this volume or system, or the exchange fails): the blob holds the pre-edit bytes. Verify that the bytes of the target equal the pre-edit bytes. Write the planned bytes to a new `juce::TemporaryFile (target, TemporaryFile::useHiddenFile)`, set the metadata, flush one time, and replace the target by one `rename` (Windows: `juce::File::replaceFileIn`). A target that did not exist before the run must still not exist before the write. Verify that the bytes of the target equal the planned bytes.
+   - **Replace** (no exchange on this volume or system, or the exchange fails): the blob holds the pre-edit bytes. Verify that the bytes of the target equal the pre-edit bytes. Write the planned bytes to a new `jam::TemporaryFile (target, jam::TemporaryFile::OptionFlags::useHiddenFile)`, set the metadata, flush one time, and replace the target by one `rename` (Windows: `jam::File::replaceFileIn`). A target that did not exist before the run must still not exist before the write. Verify that the bytes of the target equal the planned bytes.
    - After the last file, publish: move `pending/<tx-id>.json` to `undo/<tx-id>.json`.
    - On any failure at index `k`: restore files `0..k-1` by the same exchange or replace, and verify each target and each blob. A target that another process changed after the exchange keeps that change, and the restore counts as failed, so its backup is kept. A blob that does not hold the pre-edit bytes is never discarded. When every restore holds, delete the record and the blobs and exit `2`. When one restore fails, keep them and exit `2` with `saw: write failed for <path>: <reason>; rollback failed for <paths>; backup kept in <folder>`.
 4. **Prune phase:** Delete the oldest published transactions beyond 32, each record before its blobs. The delete of the record is the claim: when the record is gone (an `undo` run moved it), SAW keeps the blobs.
@@ -1040,7 +1040,7 @@ SAW contains zero CAROL-specific logic. After SAW builds and installs to `~/.loc
 
 ### Performance and Quality
 
-- [ ] Every verb runs without `juce::ScopedJuceInitialiser_GUI`. The help frames are rendered at build time.
+- [ ] Every verb runs without GUI initialization. The help frames are rendered at build time.
 - [ ] Every row of the §10.3 gate holds, with the same output as its reference.
 - [ ] The saw binary loads no macOS or Windows GUI framework (`otool -L`, `dumpbin /dependents`).
 - [ ] No lock exists in `Source/` and in the JAM code that a verb runs.
@@ -1065,13 +1065,13 @@ Decisions:
 
 ### 10.1 Runner
 
-- **Files:** `test/run.lua`, `test/cases.md`, `test/fixture/<fixture>/`, `test/stdin/<file>`, `test/baseline/<name>/`.
-- **Invocation:** `nvim --headless -l test/run.lua <saw-binary>`. `nvim --headless -l test/run.lua <saw-binary> mcp` runs each saw step through `saw --mcp`, and expects the same bytes. A step whose arguments or stdin are not UTF-8 runs on the CLI. Neovim 0.10 or later. `-l` skips the user configuration and disables plugins.
-- **Output:** one line per case: `PASS <name>` or `FAIL <name>: <first difference>`.
-- **Exit code:** `0` when every case passes, `1` when one case fails. The runner calls `os.exit`.
-- **Process calls:** `vim.system` with `text = false`, `stdin` set to a string, and a `cwd`. The runner always passes a stdin string, empty when the `stdin` cell is empty. Thus saw never sees a terminal on stdin in a test run. The terminal branches of §4.4 have no runner case.
-- **Byte comparison:** Lua string `==`. Lua strings are 8-bit clean.
-- **Undo isolation:** before the first case, the runner renames `<app-data>/saw/undo` to `<app-data>/saw/undo-runner-<pid>` when it exists, and `pending` and `blobs` in the same way. After the last case, also after a Lua error, the runner deletes the `undo`, `pending` and `blobs` folders that the run made and renames the saved folders back. `<app-data>` is `$HOME/Library/Application Support` on macOS and `%APPDATA%` on Windows.
+- **Files:** `test/run.test.ts`, `test/cases.ts`, `test/lanes.ts`, `test/cases.md`, `test/fixture/<fixture>/`, `test/stdin/<file>`, `test/baseline/<name>/`.
+- **Invocation:** `bun test test/run.test.ts` (with optional `SAW_BINARY`, `SAW_REFERENCE_BINARY`, and `SAW_UNDO_BACKUP_DIR` environment variables). The suite runs each `test/cases.md` case on the CLI lane and on the `saw --mcp` lane, plus standalone conformance checks for defects D1–D4, `mtime`, `jam_git`, `libpage`, binary linkage, and MCP metadata.
+- **Output:** Standard `bun test` pass/fail output with first byte/exit mismatch diagnostics.
+- **Exit code:** `0` when every case passes, non-zero when one case fails.
+- **Process calls:** `Bun.spawn` with raw `Uint8Array` stdin/stdout/stderr and `cwd`. When the `stdin` cell is empty, stdin is ignored; `{closed}` closes descriptor 0; thus saw never sees a terminal on stdin in a test run. The terminal branches of §4.4 have no runner case.
+- **Byte comparison:** Exact byte-for-byte `Uint8Array` equality (`bytesEqual`).
+- **Undo isolation:** before the first case (`beforeAll`), the runner renames `<app-data>/saw/undo` to `<app-data>/saw/undo-runner-<pid>` when it exists, and `pending` and `blobs` in the same way. After the last case (`afterAll`), also on failure, the runner deletes the `undo`, `pending`, and `blobs` folders that the run made and renames the saved folders back. `<app-data>` is `$HOME/Library/Application Support` on macOS and `%APPDATA%` on Windows.
 
 ### 10.2 Case Manifest
 

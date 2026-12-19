@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Arguments.h"
 #include "LineDiff.h"
 #include "StagedFile.h"
@@ -25,7 +24,7 @@ public:
      *
      *  @return True when the file was not recorded before.
      */
-    bool addTarget (const juce::File& targetFile);
+    bool addTarget (const jam::File& targetFile);
 
     /** @brief Records edit counts, and stages the file when its planned bytes differ from its original bytes.
      *
@@ -41,7 +40,7 @@ public:
      *  @return Ok when the file is staged or needs no change. Otherwise the failure that
      *          Writer::getWriteStatus reports, such as a hard-linked or read-only file.
      */
-    juce::Result addFile (const juce::File& targetFile,
+    jam::Result addFile (const jam::File& targetFile,
                           std::unique_ptr<TextDocument> originalDocument,
                           LineDiff diff,
                           int fileEditCount);
@@ -59,7 +58,7 @@ public:
      *
      *  @return Ok when the file is staged or needs no change. Otherwise the failure that Writer::getWriteStatus reports.
      */
-    juce::Result addFile (const juce::File& targetFile,
+    jam::Result addFile (const jam::File& targetFile,
                           std::unique_ptr<TextDocument> originalDocument,
                           std::unique_ptr<TextDocument> plannedDocument,
                           bool isExisting,
@@ -85,7 +84,7 @@ public:
      *
      *  @return Status result paired with the expected edit count.
      */
-    static std::pair<juce::Result, int> getExpectStatus (const Arguments& arguments);
+    static std::pair<jam::Result, int> getExpectStatus (const Arguments& arguments);
 
     /** @brief Builds the output of a run whose edit count differs from `--expect`.
      *
@@ -109,7 +108,7 @@ public:
      *
      *  @return The failed result.
      */
-    static juce::Result getRollbackFailure (std::string_view failure, std::string_view failedPath, const juce::Result& status, const jam::Strings& unrestoredPaths);
+    static jam::Result getRollbackFailure (std::string_view failure, std::string_view failedPath, const jam::Result& status, const jam::Strings& unrestoredPaths);
 
     /** @brief Applies a step to each staged file in order, and stops at the first failure.
      *
@@ -124,7 +123,7 @@ public:
      *  @return The failure of the first file that failed, the display path of that file, and the paths that could not be restored.
      *          The status is ok, with an empty path and no paths, when every step succeeded.
      */
-    static std::tuple<juce::Result, std::string_view, jam::Strings> applyToStagedFiles (const jam::Array<StagedFile>& stagedFiles, std::string_view transactionId, const jam::Array<juce::File>& folders, const std::function<std::pair<juce::Result, bool> (const StagedFile&)>& function);
+    static std::tuple<jam::Result, std::string_view, jam::Strings> applyToStagedFiles (const jam::Array<StagedFile>& stagedFiles, std::string_view transactionId, const jam::Array<jam::File>& folders, const std::function<std::pair<jam::Result, bool> (const StagedFile&)>& function);
 
     /** @brief Builds the unified diff of each staged file whose diff is not empty.
      *
@@ -138,7 +137,7 @@ public:
      *
      *  @param folders The folders to delete, sorted so that a parent comes before its child.
      */
-    static void removeEmptyFolders (const jam::Array<juce::File>& folders);
+    static void removeEmptyFolders (const jam::Array<jam::File>& folders);
 
 private:
     /** @brief Builds the output of a dry run: the diff documents and the summary.
@@ -161,19 +160,19 @@ private:
      *
      *  @return Status result paired with the transaction id. The id is empty when staging or writing failed.
      */
-    std::pair<juce::Result, jam::String> commit();
+    std::pair<jam::Result, jam::String> commit();
 
     /** @brief Returns the folders that the new files of the transaction need, and that do not exist yet.
      *
      *  @return The missing parent folders of the files that do not exist before the transaction, sorted so that a parent comes before its child.
      */
-    jam::Array<juce::File> getMissingFolders() const;
+    jam::Array<jam::File> getMissingFolders() const;
 
     /** @brief Mutating subcommand name, recorded with the undo record on commit. */
     jam::String commandName;
 
     /** @brief Files recorded by addTarget, so that a file named twice is edited once. */
-    std::set<juce::File> targetFiles;
+    jam::HashSet<jam::File> targetFiles;
 
     /** @brief Files whose planned bytes differ from their original bytes, in transaction order. */
     jam::Array<StagedFile> stagedFiles;

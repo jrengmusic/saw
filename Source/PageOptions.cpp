@@ -32,7 +32,7 @@ static constexpr std::array<std::pair<std::string_view, bool>, 4> wrapModes {{
     { Id::wordValue, true }
 }};
 
-Arguments PageOptions::getArguments (juce::Span<const std::string_view> argumentList)
+Arguments PageOptions::getArguments (jam::Span<const std::string_view> argumentList)
 {
     return Arguments { argumentList,
                        { { Id::showAllOption, Arguments::OptionType::flag }, { Id::plainOption, Arguments::OptionType::flag },
@@ -84,7 +84,7 @@ static std::string_view getValueText (const Arguments& commandLine,
     return defaultText;
 }
 
-static juce::Result getInvalidValueFailure (std::string_view option, std::string_view value)
+static jam::Result getInvalidValueFailure (std::string_view option, std::string_view value)
 {
     return Stdio::fail (text::Diagnostics::failChoiceInvalid,
                         Arguments::getOptionName (option),
@@ -414,17 +414,17 @@ static std::string_view getThemeName (const Arguments& commandLine, const Argume
 }
 
 template <typename Value>
-static juce::Result getOptionStatus (const std::optional<Value>& value, std::string_view option, std::string_view valueText)
+static jam::Result getOptionStatus (const std::optional<Value>& value, std::string_view option, std::string_view valueText)
 {
     if (value.has_value())
-        return juce::Result::ok();
+        return jam::Result::ok();
 
     return getInvalidValueFailure (option, valueText);
 }
 
-static juce::Result getOptionsStatus (const Arguments& commandLine, const Arguments& configuration)
+static jam::Result getOptionsStatus (const Arguments& commandLine, const Arguments& configuration)
 {
-    jam::Array<juce::Result> statuses;
+    jam::Array<jam::Result> statuses;
     statuses.add (commandLine.getStatus());
     statuses.add (configuration.getStatus());
     statuses.add (getOptionStatus (parseNotation (commandLine, configuration), Id::nonprintableNotationOption, getValueText (commandLine, configuration, Id::nonprintableNotationOption, {})));
@@ -475,7 +475,7 @@ PageOptions::PageOptions (const Arguments& commandLine, const Arguments& configu
 {
 }
 
-const juce::Result& PageOptions::getStatus() const noexcept
+const jam::Result& PageOptions::getStatus() const noexcept
 {
     return status;
 }

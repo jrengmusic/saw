@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "TextDocument.h"
 #include "generated/Generated.h"
 
@@ -33,7 +32,7 @@ struct Stdio
      *  The documents are written as they are. The error documents are written first, then the failures as diagnostic lines on
      *  standard error. No copy is made between the creation of the output and its write.
      */
-    using Output = std::tuple<int, Documents, jam::Array<juce::Result>, Documents>;
+    using Output = std::tuple<int, Documents, jam::Array<jam::Result>, Documents>;
 
     /** @brief Builds an Output from the documents and the failures of a command.
      *
@@ -46,7 +45,7 @@ struct Stdio
      *
      *  @return The exit code, the documents, and the failures.
      */
-    static Output getOutput (int exitCode, Documents documents = {}, jam::Array<juce::Result> failures = {}, Documents errorDocuments = {});
+    static Output getOutput (int exitCode, Documents documents = {}, jam::Array<jam::Result> failures = {}, Documents errorDocuments = {});
 
     /** @brief Wraps text in one document, or returns no document when the text is empty.
      *
@@ -62,7 +61,7 @@ struct Stdio
      *
      *  @return One document holding the block, or no document.
      */
-    static Documents getDocuments (juce::MemoryBlock&& block);
+    static Documents getDocuments (jam::MemoryBlock&& block);
 
     /** @brief Appends documents to a list, moving each of them, so that no document is copied.
      *
@@ -77,7 +76,7 @@ struct Stdio
      *
      *  @return Exit code exitError, no documents, and the status as the only failure.
      */
-    static Output getFailure (const juce::Result& status);
+    static Output getFailure (const jam::Result& status);
 
     /** @brief Checks whether standard output is connected to an interactive terminal.
      *
@@ -120,11 +119,11 @@ struct Stdio
     }
 
     template <typename... Pieces>
-    static juce::Result fail (const Pieces&... pieces)
+    static jam::Result fail (const Pieces&... pieces)
     {
         jam::String message;
         (appendPiece (message, pieces), ...);
-        return juce::Result::fail (message.toJuceString());
+        return jam::Result::fail (message);
     }
 
     /** @brief Builds the output of a failed command.
@@ -148,7 +147,7 @@ struct Stdio
      *
      *  @return The first failed status, or ok when every status succeeded.
      */
-    static juce::Result getFirstFailure (const jam::Array<juce::Result>& statuses);
+    static jam::Result getFirstFailure (const jam::Array<jam::Result>& statuses);
 
     /** @brief Writes both streams of an Output and returns the exit code.
      *
@@ -183,7 +182,7 @@ struct Stdio
      *  @param function  Receives each piece in order.
      */
     template <typename Function>
-    static void applyToPieces (const juce::Result& failure, const Function& function)
+    static void applyToPieces (const jam::Result& failure, const Function& function)
     {
         const auto& message { failure.getErrorMessage() };
         function (std::string_view { ProjectInfo::projectName });
@@ -202,7 +201,7 @@ private:
 
     static void appendPiece (jam::String& message, int piece);
 
-    static void appendPiece (jam::String& message, juce::juce_wchar piece);
+    static void appendPiece (jam::String& message, char32_t piece);
 
-    static void appendPiece (jam::String& message, const juce::Result& piece);
+    static void appendPiece (jam::String& message, const jam::Result& piece);
 };

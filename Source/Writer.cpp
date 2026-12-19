@@ -2,19 +2,19 @@
 #include "Stdio.h"
 #include "generated/Generated.h"
 
-static juce::Result setMetadata (const juce::File& file, const juce::File& source)
+static jam::Result setMetadata (const jam::File& file, const jam::File& source)
 {
     if (jam::File::setMetadata (file, source))
-        return juce::Result::ok();
+        return jam::Result::ok();
 
     return Stdio::fail (text::Diagnostics::failOverwriteFailed);
 }
 
-static juce::Result setBytes (const juce::File& file, const std::function<bool (juce::OutputStream&)>& writeBytes)
+static jam::Result setBytes (const jam::File& file, const std::function<bool (jam::OutputStream&)>& writeBytes)
 {
-    juce::FileOutputStream stream { file };
+    jam::FileOutputStream stream { file };
 
-    if (stream.failedToOpen())
+    if (not stream.openedOk())
         return Stdio::fail (text::Diagnostics::failOverwriteFailed);
 
     const bool isWritten { writeBytes (stream) };
@@ -26,10 +26,10 @@ static juce::Result setBytes (const juce::File& file, const std::function<bool (
     if (not isWritten or file.getSize() != stream.getPosition())
         return Stdio::fail (text::Diagnostics::failOverwriteFailed);
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
-static juce::Result setPlannedFile (const juce::File& file, const juce::File& targetFile, std::string_view bytes)
+static jam::Result setPlannedFile (const jam::File& file, const jam::File& targetFile, std::string_view bytes)
 {
     const auto writeStatus { Writer::toNewFile (file, bytes) };
 
@@ -39,10 +39,10 @@ static juce::Result setPlannedFile (const juce::File& file, const juce::File& ta
     return setMetadata (file, targetFile);
 }
 
-juce::Result Writer::toNewFile (const juce::File& newFile, std::string_view bytes)
+jam::Result Writer::toNewFile (const jam::File& newFile, std::string_view bytes)
 {
-    jassert (newFile.getSize() == 0);
-    return setBytes (newFile, [bytes] (juce::OutputStream& stream)
+    EXPECT (newFile.getSize() == 0);
+    return setBytes (newFile, [bytes] (jam::OutputStream& stream)
     {
         static constexpr size_t maximumChunkSize { std::numeric_limits<int>::max() };
         auto remaining { bytes };
@@ -61,15 +61,15 @@ juce::Result Writer::toNewFile (const juce::File& newFile, std::string_view byte
     });
 }
 
-juce::Result Writer::toNewFile (const juce::File& newFile, const std::function<bool (juce::OutputStream&)>& writeBytes)
+jam::Result Writer::toNewFile (const jam::File& newFile, const std::function<bool (jam::OutputStream&)>& writeBytes)
 {
-    jassert (newFile.getSize() == 0);
+    EXPECT (newFile.getSize() == 0);
     return setBytes (newFile, writeBytes);
 }
 
-juce::Result Writer::toFile (const juce::File& targetFile, std::string_view bytes)
+jam::Result Writer::toFile (const jam::File& targetFile, std::string_view bytes)
 {
-    const juce::TemporaryFile temp { targetFile, juce::TemporaryFile::useHiddenFile };
+    const jam::TemporaryFile temp { targetFile, jam::TemporaryFile::OptionFlags::useHiddenFile };
     const auto writeStatus { toNewFile (temp.getFile(), bytes) };
 
     if (writeStatus.failed())
@@ -86,15 +86,15 @@ juce::Result Writer::toFile (const juce::File& targetFile, std::string_view byte
     if (not jam::File::replaceFileIn (temp.getFile(), targetFile))
         return Stdio::fail (text::Diagnostics::failOverwriteFailed);
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
-juce::Result Writer::toStagedFile (const juce::File& stagedFile, const juce::File& targetFile, std::string_view bytes)
+jam::Result Writer::toStagedFile (const jam::File& stagedFile, const jam::File& targetFile, std::string_view bytes)
 {
     if (jam::File::hasSameGroup (stagedFile.getParentDirectory(), targetFile.getParentDirectory()))
         return setPlannedFile (stagedFile, targetFile, bytes);
 
-    const juce::TemporaryFile temp { targetFile, juce::TemporaryFile::useHiddenFile };
+    const jam::TemporaryFile temp { targetFile, jam::TemporaryFile::OptionFlags::useHiddenFile };
     const auto writeStatus { setPlannedFile (temp.getFile(), targetFile, bytes) };
 
     if (writeStatus.failed())
@@ -103,10 +103,10 @@ juce::Result Writer::toStagedFile (const juce::File& stagedFile, const juce::Fil
     if (not jam::File::moveFileTo (temp.getFile(), stagedFile))
         return Stdio::fail (text::Diagnostics::failOverwriteFailed);
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
-juce::Result Writer::getWriteFailure (std::string_view displayPath, std::string_view reason)
+jam::Result Writer::getWriteFailure (std::string_view displayPath, std::string_view reason)
 {
     return Stdio::fail (text::Diagnostics::failWrite,
                         displayPath,
@@ -115,7 +115,7 @@ juce::Result Writer::getWriteFailure (std::string_view displayPath, std::string_
                         text::Diagnostics::rolledBack);
 }
 
-juce::Result Writer::getWriteStatus (const juce::File& file, std::string_view displayPath)
+jam::Result Writer::getWriteStatus (const jam::File& file, std::string_view displayPath)
 {
     if (file.existsAsFile())
     {
@@ -135,5 +135,5 @@ juce::Result Writer::getWriteStatus (const juce::File& file, std::string_view di
             return getWriteFailure (displayPath, text::Diagnostics::failOverwriteFailed);
     }
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }

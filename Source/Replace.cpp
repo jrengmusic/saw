@@ -49,10 +49,10 @@ static std::pair<int, size_t> getCaptureReference (std::string_view replacementT
     return { noCapture, 0 };
 }
 
-static jam::Array<std::pair<int, juce::Range<int>>> getReplacementTokens (std::string_view replacementText)
+static jam::Array<std::pair<int, jam::Range<int>>> getReplacementTokens (std::string_view replacementText)
 {
     static constexpr std::string_view escapedDollar { "$$" };
-    jam::Array<std::pair<int, juce::Range<int>>> replacementTokens;
+    jam::Array<std::pair<int, jam::Range<int>>> replacementTokens;
     size_t index { 0 };
 
     while (index < replacementText.size())
@@ -61,7 +61,7 @@ static jam::Array<std::pair<int, juce::Range<int>>> getReplacementTokens (std::s
 
         if (groupIndex != noCapture)
         {
-            replacementTokens.add ({ groupIndex, juce::Range<int> (static_cast<int> (index), static_cast<int> (index + referenceSpan)) });
+            replacementTokens.add ({ groupIndex, jam::Range<int> (static_cast<int> (index), static_cast<int> (index + referenceSpan)) });
             index += referenceSpan;
         }
         else
@@ -71,16 +71,16 @@ static jam::Array<std::pair<int, juce::Range<int>>> getReplacementTokens (std::s
 
             if (replacementTokens.isEmpty())
             {
-                replacementTokens.add ({ noCapture, juce::Range<int> (literalStart, literalStart + 1) });
+                replacementTokens.add ({ noCapture, jam::Range<int> (literalStart, literalStart + 1) });
             }
             else
             {
                 auto& [lastGroupIndex, lastRange] { replacementTokens.last() };
 
                 if (lastGroupIndex == noCapture and lastRange.getEnd() == literalStart)
-                    lastRange.setEnd (literalStart + 1);
+                    lastRange = lastRange.withEnd (literalStart + 1);
                 else
-                    replacementTokens.add ({ noCapture, juce::Range<int> (literalStart, literalStart + 1) });
+                    replacementTokens.add ({ noCapture, jam::Range<int> (literalStart, literalStart + 1) });
             }
 
             index += literalSpan;
@@ -90,7 +90,7 @@ static jam::Array<std::pair<int, juce::Range<int>>> getReplacementTokens (std::s
     return replacementTokens;
 }
 
-static juce::Result getCaptureValidationStatus (const jam::Array<std::pair<int, juce::Range<int>>>& replacementTokens, int numCaptureGroups)
+static jam::Result getCaptureValidationStatus (const jam::Array<std::pair<int, jam::Range<int>>>& replacementTokens, int numCaptureGroups)
 {
     for (const auto& [groupIndex, tokenRange] : replacementTokens)
     {
@@ -98,10 +98,10 @@ static juce::Result getCaptureValidationStatus (const jam::Array<std::pair<int, 
             return Stdio::fail (text::Diagnostics::failCaptureInvalid, groupIndex, text::Diagnostics::inReplacement);
     }
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
-static std::tuple<juce::Result, std::unique_ptr<TextDocument>, std::unique_ptr<Input>, std::string_view> getReplacementText (const Arguments& arguments, const Input::Source& input)
+static std::tuple<jam::Result, std::unique_ptr<TextDocument>, std::unique_ptr<Input>, std::string_view> getReplacementText (const Arguments& arguments, const Input::Source& input)
 {
     if (arguments.contains (Id::withStdinOption))
     {
@@ -111,7 +111,7 @@ static std::tuple<juce::Result, std::unique_ptr<TextDocument>, std::unique_ptr<I
             return { inputStatus, nullptr, nullptr, std::string_view {} };
 
         const auto standardBytes { standardInput->getBytes() };
-        return { juce::Result::ok(), nullptr, std::move (standardInput), standardBytes };
+        return { jam::Result::ok(), nullptr, std::move (standardInput), standardBytes };
     }
 
     if (arguments.contains (Id::withFileOption))
@@ -124,10 +124,10 @@ static std::tuple<juce::Result, std::unique_ptr<TextDocument>, std::unique_ptr<I
             return { loadStatus, nullptr, nullptr, std::string_view {} };
 
         const auto documentBytes { document->getBytes() };
-        return { juce::Result::ok(), std::move (document), nullptr, documentBytes };
+        return { jam::Result::ok(), std::move (document), nullptr, documentBytes };
     }
 
-    return { juce::Result::ok(), nullptr, nullptr, arguments.getPositionals().at (1) };
+    return { jam::Result::ok(), nullptr, nullptr, arguments.getPositionals().at (1) };
 }
 
 static int getPathStartIndex (bool hasWithStdin, bool hasWithFile) noexcept
@@ -138,7 +138,7 @@ static int getPathStartIndex (bool hasWithStdin, bool hasWithFile) noexcept
     return 2;
 }
 
-Replace::Replace (const Arguments& arguments, std::unique_ptr<Pattern> newPattern, std::unique_ptr<TextDocument> newReplacementDocument, std::unique_ptr<Input> newReplacementInput, std::string_view newReplacementText, jam::Array<std::pair<int, juce::Range<int>>> newReplacementTokens, juce::Range<int> newLineRange)
+Replace::Replace (const Arguments& arguments, std::unique_ptr<Pattern> newPattern, std::unique_ptr<TextDocument> newReplacementDocument, std::unique_ptr<Input> newReplacementInput, std::string_view newReplacementText, jam::Array<std::pair<int, jam::Range<int>>> newReplacementTokens, jam::Range<int> newLineRange)
     : pattern (std::move (newPattern)),
       replacementDocument (std::move (newReplacementDocument)),
       replacementInput (std::move (newReplacementInput)),
@@ -149,7 +149,7 @@ Replace::Replace (const Arguments& arguments, std::unique_ptr<Pattern> newPatter
 {
 }
 
-std::pair<juce::Result, int> Replace::appendReplacedLine (jam::String& output, std::string_view line) const
+std::pair<jam::Result, int> Replace::appendReplacedLine (jam::String& output, std::string_view line) const
 {
     size_t offset { 0 };
     size_t printedUpTo { 0 };
@@ -176,7 +176,7 @@ std::pair<juce::Result, int> Replace::appendReplacedLine (jam::String& output, s
     }
 
     jam::String::appendBytes (output, line.substr (printedUpTo));
-    return { juce::Result::ok(), matchCount };
+    return { jam::Result::ok(), matchCount };
 }
 
 void Replace::appendExpandedReplacement (jam::String& output, const Pattern::Captures& captures) const
@@ -197,12 +197,12 @@ void Replace::appendExpandedReplacement (jam::String& output, const Pattern::Cap
     }
 }
 
-std::tuple<juce::Result, LineDiff, int> Replace::getDocumentDiff (const TextDocument& document, size_t firstCandidate, jam::RegExpAutomaton& automaton) const
+std::tuple<jam::Result, LineDiff, int> Replace::getDocumentDiff (const TextDocument& document, size_t firstCandidate, jam::RegExpAutomaton& automaton) const
 {
-    juce::Result status { juce::Result::ok() };
+    jam::Result status { jam::Result::ok() };
     int totalEdits { 0 };
     jam::String replacedLine;
-    const auto activeRange { lineRange.getIntersectionWith (juce::Range<int> (1, document.getNumLines() + 1)) };
+    const auto activeRange { lineRange.getIntersectionWith (jam::Range<int> (1, document.getNumLines() + 1)) };
     const auto bytes { document.getBytes() };
     const size_t firstOffset { activeRange.isEmpty() ? bytes.size() : static_cast<size_t> (document.getLine (activeRange.getStart()).data() - bytes.data()) };
 
@@ -236,7 +236,7 @@ std::tuple<juce::Result, LineDiff, int> Replace::getDocumentDiff (const TextDocu
     return { status, std::move (diff), totalEdits };
 }
 
-std::pair<juce::Result, std::optional<Replace::Replacement>> Replace::getReplacedFile (juce::File targetFile,
+std::pair<jam::Result, std::optional<Replace::Replacement>> Replace::getReplacedFile (jam::File targetFile,
                                                                                        std::string_view displayPath,
                                                                                        bool isExplicit,
                                                                                        const Input::Source& source) const
@@ -249,21 +249,21 @@ std::pair<juce::Result, std::optional<Replace::Replacement>> Replace::getReplace
     auto document { TextDocument::fromInput (std::move (input), displayPath) };
 
     if (document->isBinary())
-        return { isExplicit ? TextDocument::getBinaryFailure (displayPath) : juce::Result::ok(), std::nullopt };
+        return { isExplicit ? TextDocument::getBinaryFailure (displayPath) : jam::Result::ok(), std::nullopt };
 
     jam::RegExpAutomaton automaton;
 
     const size_t firstCandidate { pattern->findCandidate (document->getBytes(), 0, automaton) };
 
     if (firstCandidate >= document->getBytes().size())
-        return { juce::Result::ok(), std::nullopt };
+        return { jam::Result::ok(), std::nullopt };
 
     auto [diffStatus, diff, editCount] { getDocumentDiff (*document, firstCandidate, automaton) };
 
     if (diffStatus.failed())
         return { diffStatus, std::nullopt };
 
-    return { juce::Result::ok(), Replace::Replacement { std::move (targetFile), std::move (document), std::move (diff), editCount } };
+    return { jam::Result::ok(), Replace::Replacement { std::move (targetFile), std::move (document), std::move (diff), editCount } };
 }
 
 Stdio::Output Replace::runStandardInput (const Arguments& arguments, const Input::Source& input) const
@@ -292,7 +292,7 @@ Stdio::Output Replace::runStandardInput (const Arguments& arguments, const Input
         return Stdio::getFailure (diffStatus);
 
     Transaction transaction { Id::replace };
-    const auto addStatus { transaction.addFile (juce::File {}, std::move (document), std::move (diff), editCount) };
+    const auto addStatus { transaction.addFile (jam::File {}, std::move (document), std::move (diff), editCount) };
 
     if (addStatus.failed())
         return Stdio::getFailure (addStatus);
@@ -300,7 +300,7 @@ Stdio::Output Replace::runStandardInput (const Arguments& arguments, const Input
     return transaction.run (arguments);
 }
 
-Stdio::Output Replace::runFiles (const Arguments& arguments, juce::Span<const std::string_view> rawPaths, const Input::Source& source) const
+Stdio::Output Replace::runFiles (const Arguments& arguments, jam::Span<const std::string_view> rawPaths, const Input::Source& source) const
 {
     const auto [readStatus, files] { Paths::getReadableFiles (rawPaths,
                                                               arguments.getValues (Id::includeOption),
@@ -312,8 +312,8 @@ Stdio::Output Replace::runFiles (const Arguments& arguments, juce::Span<const st
         return Stdio::getFailure (readStatus);
 
     const int fileCount { files.size() };
-    jam::Array<juce::Result> statuses;
-    statuses.insertMultiple (0, juce::Result::ok(), fileCount);
+    jam::Array<jam::Result> statuses;
+    statuses.insertMultiple (0, jam::Result::ok(), fileCount);
     jam::Array<std::optional<Replacement>> replacements;
     replacements.resize (fileCount);
 
@@ -337,7 +337,7 @@ Stdio::Output Replace::runFiles (const Arguments& arguments, juce::Span<const st
                    replacements.at (index) = std::move (replacement);
                });
 
-    const juce::Result firstFailure { Stdio::getFirstFailure (statuses) };
+    const jam::Result firstFailure { Stdio::getFirstFailure (statuses) };
 
     if (firstFailure.failed())
         return Stdio::getFailure (firstFailure);
@@ -363,7 +363,7 @@ Stdio::Output Replace::runFiles (const Arguments& arguments, juce::Span<const st
     return transaction.run (arguments);
 }
 
-Arguments Replace::getArguments (juce::Span<const std::string_view> argumentList)
+Arguments Replace::getArguments (jam::Span<const std::string_view> argumentList)
 {
     return Arguments { argumentList,
                        { Id::regexOption, Id::ignoreCaseOption, Id::withStdinOption, Id::applyOption, Id::hiddenOption, Id::noIgnoreOption },
@@ -399,7 +399,7 @@ Stdio::Output Replace::run (const Arguments& arguments, const Input::Source& inp
 
     const bool isRegex { arguments.contains (Id::regexOption) };
     const std::string_view patternText { arguments.getPositionals().at (0) };
-    auto [patternStatus, pattern] { Pattern::create (juce::Span<const std::string_view> { &patternText, 1 }, isRegex, arguments.contains (Id::ignoreCaseOption), false) };
+    auto [patternStatus, pattern] { Pattern::create (jam::Span<const std::string_view> { &patternText, 1 }, isRegex, arguments.contains (Id::ignoreCaseOption), false) };
 
     if (patternStatus.failed())
         return Stdio::getFailure (patternStatus);
@@ -409,7 +409,7 @@ Stdio::Output Replace::run (const Arguments& arguments, const Input::Source& inp
     if (replacementStatus.failed())
         return Stdio::getFailure (replacementStatus);
 
-    auto replacementTokens (isRegex ? getReplacementTokens (replacementText) : jam::Array<std::pair<int, juce::Range<int>>> {});
+    auto replacementTokens (isRegex ? getReplacementTokens (replacementText) : jam::Array<std::pair<int, jam::Range<int>>> {});
 
     if (isRegex)
     {

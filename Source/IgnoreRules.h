@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 
 /** @brief Evaluates hierarchical `.gitignore`, repository exclude, and global exclude rules.
  *
@@ -18,7 +18,7 @@ public:
      *  @param newTopLevel The directory that the patterns of this link are relative to.
      *  @param newBasePrefix The relative prefix that the patterns of this link carry, with a trailing slash, or empty.
      */
-    IgnoreRules (Access, std::shared_ptr<const IgnoreRules> newParent, const juce::File& newTopLevel, jam::String newBasePrefix);
+    IgnoreRules (Access, std::shared_ptr<const IgnoreRules> newParent, const jam::File& newTopLevel, jam::String newBasePrefix);
 
     /** @brief Creates the rules chain that applies to a walk.
      *
@@ -30,7 +30,7 @@ public:
      *
      *  @return The last link of the chain.
      */
-    static std::shared_ptr<const IgnoreRules> create (const juce::File& walkRoot);
+    static std::shared_ptr<const IgnoreRules> create (const jam::File& walkRoot);
 
     /** @brief Creates the link for the `.gitignore` of a directory, on top of the parent rules.
      *
@@ -43,7 +43,7 @@ public:
      *  @return The new link.
      */
     static std::shared_ptr<const IgnoreRules> getChildRules (const std::shared_ptr<const IgnoreRules>& parentRules,
-                                                             const juce::File& directory,
+                                                             const jam::File& directory,
                                                              std::string_view relativePrefix);
 
     /** @brief Returns a slash-terminated path prefix for @p rootDirectory relative to the ignore root.
@@ -52,7 +52,7 @@ public:
      *
      *  @return Relative prefix ending in `'/'`, or empty when @p rootDirectory is the top level.
      */
-    jam::String getRootRelativePrefix (const juce::File& rootDirectory) const;
+    jam::String getRootRelativePrefix (const jam::File& rootDirectory) const;
 
     /** @brief Tests whether an entry is excluded by the loaded ignore rules.
      *
@@ -71,7 +71,7 @@ public:
      *
      *  @return The folder that holds the git directory, or the walk root when no ancestor holds one.
      */
-    static juce::File getTopLevelDirectory (const juce::File& walkRoot);
+    static jam::File getTopLevelDirectory (const jam::File& walkRoot);
 
     /** @brief Returns the value of a key in a section of a config file.
      *
@@ -81,7 +81,7 @@ public:
      *
      *  @return The value of the key, or an empty string when the key is not found.
      */
-    static jam::String getConfigEntry (const juce::File& configFile, std::string_view sectionName, std::string_view keyName);
+    static jam::String getConfigEntry (const jam::File& configFile, std::string_view sectionName, std::string_view keyName);
 
 private:
     /** @brief One rule of a `.gitignore` line.
@@ -128,7 +128,7 @@ private:
      *  @return The chain with the new links, or parentRules when no directory has a `.gitignore`.
      */
     static std::shared_ptr<const IgnoreRules> getAncestorRules (const std::shared_ptr<const IgnoreRules>& parentRules,
-                                                                const juce::File& directory);
+                                                                const jam::File& directory);
 
     /** @brief Returns the global excludes file that git would use.
      *
@@ -139,7 +139,7 @@ private:
      *
      *  @return The file. The file may not exist.
      */
-    static juce::File getGlobalExcludesFile();
+    static jam::File getGlobalExcludesFile();
 
     /** @brief Creates one link of the rules chain, with the rules of one file.
      *
@@ -154,8 +154,8 @@ private:
      *  @return The new link.
      */
     static std::shared_ptr<const IgnoreRules> getLinkedRules (const std::shared_ptr<const IgnoreRules>& parentRules,
-                                                              const juce::File& file,
-                                                              const juce::File& newTopLevel,
+                                                              const jam::File& file,
+                                                              const jam::File& newTopLevel,
                                                               jam::String newBasePrefix);
 
     /** @brief Translates one glob pattern of a rules file into a regular expression.
@@ -177,7 +177,7 @@ private:
      *
      *  @param file The rules file to read.
      */
-    void addRulesFromFile (const juce::File& file);
+    void addRulesFromFile (const jam::File& file);
 
     /** @brief Adds one rule from one line of a rules file, in the family that its pattern selects.
      *
@@ -221,10 +221,10 @@ private:
      *
      *  @return The relative path, or empty when the entry is the top level.
      */
-    jam::String getRelativePath (const juce::File& entry) const;
+    jam::String getRelativePath (const jam::File& entry) const;
 
     /** @brief Directory that the patterns of this link are relative to. */
-    juce::File topLevel;
+    jam::File topLevel;
 
     /** @brief Relative prefix of the folder of this link, with a trailing slash, or empty. Paths outside it match nothing here. */
     jam::String basePrefix;

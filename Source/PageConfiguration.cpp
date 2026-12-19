@@ -11,36 +11,36 @@ static constexpr int firstLine { 1 };
 
 static jam::String getEnvironment (std::string_view name)
 {
-    return jam::String { juce::SystemStats::getEnvironmentVariable (jam::String { name }.toJuceString(), {}) };
+    return jam::SystemStats::getEnvironmentVariable (name, {});
 }
 
-static juce::File getHomeConfigDirectory()
+static jam::File getHomeConfigDirectory()
 {
-    return juce::File::getSpecialLocation (juce::File::userHomeDirectory)
-        .getChildFile (jam::String { Id::homeConfigFolderName }.toJuceString())
-        .getChildFile (jam::String { Id::batFolderName }.toJuceString());
+    return jam::File::getUserHomeDirectory()
+        .getChildFile (Id::homeConfigFolderName)
+        .getChildFile (Id::batFolderName);
 }
 
-static juce::File getConfigDirectoryFromEnvironment()
+static jam::File getConfigDirectoryFromEnvironment()
 {
     const auto directoryText { getEnvironment (Id::batConfigDirectoryVariable) };
     const auto xdgConfigHome { getEnvironment (Id::xdgConfigHomeVariable) };
 
     if (directoryText.isNotEmpty())
-        return juce::File { directoryText.toJuceString() };
+        return jam::File { directoryText };
 
     if (xdgConfigHome.isNotEmpty())
-        return juce::File { xdgConfigHome.toJuceString() }.getChildFile (jam::String { Id::batFolderName }.toJuceString());
+        return jam::File { xdgConfigHome }.getChildFile (Id::batFolderName);
 
     return getHomeConfigDirectory();
 }
 
-static juce::File getConfigFileFromEnvironment (const juce::File& configDirectory)
+static jam::File getConfigFileFromEnvironment (const jam::File& configDirectory)
 {
     if (std::getenv (Id::batConfigPathVariable.data()) != nullptr)
-        return juce::File { getEnvironment (Id::batConfigPathVariable).toJuceString() };
+        return jam::File { getEnvironment (Id::batConfigPathVariable) };
 
-    return configDirectory.getChildFile (Id::config.toString().toJuceString());
+    return configDirectory.getChildFile (Id::config.toString());
 }
 
 static bool isQuotedValue (std::string_view value)
@@ -63,7 +63,7 @@ static jam::String getUnquoted (std::string_view optionText)
 {
     const auto value { getOptionValue (optionText) };
     const size_t valueStart { optionText.size() - value.size() };
-    jassert (isQuotedValue (value));
+    EXPECT (isQuotedValue (value));
     jam::String unquoted;
     jam::String::appendBytes (unquoted, optionText.substr (0, valueStart));
     jam::String::appendBytes (unquoted, value.substr (singleLength, value.size() - quotePairLength));
@@ -102,7 +102,7 @@ static void applyToFileOptions (std::string_view configText, const Function& fun
 {
     static constexpr char commentChar { '#' };
 
-    TextDocument::applyToLines (configText, juce::Range<int> { firstLine, Arguments::openRangeEnd }, [&function] (int, std::string_view line)
+    TextDocument::applyToLines (configText, jam::Range<int> { firstLine, Arguments::openRangeEnd }, [&function] (int, std::string_view line)
     {
         const auto trimmed { getTrimmedLine (line) };
 
@@ -183,23 +183,24 @@ static jam::Array<std::string_view> getArgumentList (std::string_view configText
 
     return argumentList;
 }
-juce::File PageConfiguration::getPageLibraryFile()
+
+jam::File PageConfiguration::getPageLibraryFile()
 {
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     return Paths::getCarriedFile (files::pageLibraryName, files::pageLibraryWindows);
 #else
     return Paths::getCarriedFile (files::pageLibraryName, files::pageLibrary);
 #endif
 }
 
-static juce::File getPageLibraryFolder()
+static jam::File getPageLibraryFolder()
 {
     const auto pageLibraryFile { PageConfiguration::getPageLibraryFile() };
 
     if (pageLibraryFile.existsAsFile())
         return pageLibraryFile.getParentDirectory();
 
-    return juce::File {};
+    return jam::File {};
 }
 
 static jam::String getStyleSheetFileName (std::string_view themeName)
@@ -210,18 +211,18 @@ static jam::String getStyleSheetFileName (std::string_view themeName)
     return fileName;
 }
 
-static juce::String getStyleSheetPattern()
+static jam::String getStyleSheetPattern()
 {
     jam::String pattern;
     jam::String::appendBytes (pattern, Id::styleSheetWildcard);
     jam::String::appendBytes (pattern, files::styleSheetExtension);
-    return pattern.toJuceString();
+    return pattern;
 }
 
-static std::unique_ptr<Input> getStyleSheetText (const juce::File& folder, std::string_view themeName)
+static std::unique_ptr<Input> getStyleSheetText (const jam::File& folder, std::string_view themeName)
 {
     const auto fileName { getStyleSheetFileName (themeName) };
-    const auto styleSheetFile { folder.getChildFile (fileName.toJuceString()) };
+    const auto styleSheetFile { folder.getChildFile (fileName) };
     return Input::fromFile (styleSheetFile, Input::allBytes);
 }
 
@@ -235,9 +236,9 @@ static bool isNonTheme (std::string_view baseName)
     return false;
 }
 
-static void addThemeNames (jam::Strings& themeNames, const juce::File& folder)
+static void addThemeNames (jam::Strings& themeNames, const jam::File& folder)
 {
-    for (const auto& styleSheetFile : folder.findChildFiles (juce::File::findFiles, false, getStyleSheetPattern()))
+    for (const auto& styleSheetFile : folder.findChildFiles (jam::File::TypesOfFileToFind::findFiles, false, getStyleSheetPattern()))
     {
         const auto themeName { styleSheetFile.getFileNameWithoutExtension() };
 
@@ -269,19 +270,19 @@ const Arguments& PageConfiguration::getArguments() const noexcept
     return arguments;
 }
 
-juce::File PageConfiguration::getConfigFile() const
+jam::File PageConfiguration::getConfigFile() const
 {
     return configFile;
 }
 
-juce::File PageConfiguration::getConfigDirectory() const
+jam::File PageConfiguration::getConfigDirectory() const
 {
     return configDirectory;
 }
 
-juce::File PageConfiguration::getThemeFolder() const
+jam::File PageConfiguration::getThemeFolder() const
 {
-    return configDirectory.getChildFile (jam::String { Id::themeFolderName }.toJuceString());
+    return configDirectory.getChildFile (Id::themeFolderName);
 }
 
 std::unique_ptr<Input> PageConfiguration::getStyleSheet (std::string_view themeName) const

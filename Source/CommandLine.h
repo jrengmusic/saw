@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Stdio.h"
 
 /** @brief Entry point that runs one saw command line for every caller.
@@ -19,5 +18,5 @@ struct CommandLine
      *
      *  @return The exit code, the output documents, and the failures.
      */
-    static Stdio::Output run (juce::Span<const std::string_view> arguments, const Input::Source& input);
+    static Stdio::Output run (jam::Span<const std::string_view> arguments, const Input::Source& input);
 };

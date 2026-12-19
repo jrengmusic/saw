@@ -4,7 +4,7 @@
 #include "TextDocument.h"
 #include "generated/Generated.h"
 
-static std::pair<juce::Result, std::unique_ptr<Input>> getSideInput (std::string_view path, const Input::Source& input)
+static std::pair<jam::Result, std::unique_ptr<Input>> getSideInput (std::string_view path, const Input::Source& input)
 {
     if (path.compare (Id::stdinArgument) == 0)
         return Input::create (input, Input::allLines);
@@ -12,10 +12,10 @@ static std::pair<juce::Result, std::unique_ptr<Input>> getSideInput (std::string
     return TextDocument::getInput (Paths::getLinkedTarget (path), path, Input::allBytes);
 }
 
-static juce::Result getFileStatus (const juce::File& file, std::string_view path)
+static jam::Result getFileStatus (const jam::File& file, std::string_view path)
 {
     if (file.existsAsFile())
-        return juce::Result::ok();
+        return jam::Result::ok();
 
     return TextDocument::getReadFailure (file, path);
 }
@@ -61,7 +61,7 @@ static Stdio::Output getQuietOutput (std::string_view firstPath, std::string_vie
     return getBytesQuietOutput (firstPath, secondPath, input);
 }
 
-static std::pair<juce::Result, std::unique_ptr<TextDocument>> getStandardInputDocument (const Input::Source& input)
+static std::pair<jam::Result, std::unique_ptr<TextDocument>> getStandardInputDocument (const Input::Source& input)
 {
     auto [inputStatus, standardInput] { Input::create (input, Input::allLines) };
 
@@ -71,10 +71,10 @@ static std::pair<juce::Result, std::unique_ptr<TextDocument>> getStandardInputDo
     if (TextDocument::isBinary (standardInput->getBytes()))
         return { TextDocument::getBinaryFailure (Id::stdinArgument), nullptr };
 
-    return { juce::Result::ok(), TextDocument::fromInput (std::move (standardInput), Id::stdinArgument) };
+    return { jam::Result::ok(), TextDocument::fromInput (std::move (standardInput), Id::stdinArgument) };
 }
 
-static std::pair<juce::Result, std::unique_ptr<TextDocument>> getTextDocument (std::string_view path, const Input::Source& input)
+static std::pair<jam::Result, std::unique_ptr<TextDocument>> getTextDocument (std::string_view path, const Input::Source& input)
 {
     if (path.compare (Id::stdinArgument) == 0)
         return getStandardInputDocument (input);
@@ -120,7 +120,7 @@ static Stdio::Output getDiffOutput (const Arguments& arguments, std::string_view
     return getTextOutput (firstPath, secondPath, input);
 }
 
-Arguments Diff::getArguments (juce::Span<const std::string_view> argumentList)
+Arguments Diff::getArguments (jam::Span<const std::string_view> argumentList)
 {
     return Arguments { argumentList, { Id::quietOption }, {}, {} };
 }

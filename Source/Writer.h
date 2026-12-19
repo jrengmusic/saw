@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 
 /** @brief Writes files through hidden temporary files, and checks that a file can be replaced.
  */
@@ -15,7 +15,7 @@ struct Writer
      *
      *  @return Result indicating write and replace success or failure.
      */
-    static juce::Result toFile (const juce::File& targetFile, std::string_view bytes);
+    static jam::Result toFile (const jam::File& targetFile, std::string_view bytes);
 
     /** @brief Writes bytes to a file that is absent or empty.
      *
@@ -24,12 +24,12 @@ struct Writer
      *
      *  @return Result indicating write success or failure.
      */
-    static juce::Result toNewFile (const juce::File& newFile, std::string_view bytes);
+    static jam::Result toNewFile (const jam::File& newFile, std::string_view bytes);
 
     /** @brief Writes a file that is absent or empty through a stream that the function fills.
      *
      *  The function returns false when a write fails. The size of the file is compared with the stream
-     *  position after the flush, because a short write of the OS leaves the status of juce::FileOutputStream
+     *  position after the flush, because a short write of the OS leaves the status of jam::FileOutputStream
      *  ok, and its flush ignores the buffered write.
      *
      *  @param newFile    The file to write. It must be absent or empty.
@@ -37,7 +37,7 @@ struct Writer
      *
      *  @return Result indicating write success or failure.
      */
-    static juce::Result toNewFile (const juce::File& newFile, const std::function<bool (juce::OutputStream&)>& writeBytes);
+    static jam::Result toNewFile (const jam::File& newFile, const std::function<bool (jam::OutputStream&)>& writeBytes);
 
     /** @brief Writes the planned bytes to a staged file, with the metadata of the target, ready for an exchange.
      *
@@ -51,7 +51,7 @@ struct Writer
      *
      *  @return Result indicating write success or failure.
      */
-    static juce::Result toStagedFile (const juce::File& stagedFile, const juce::File& targetFile, std::string_view bytes);
+    static jam::Result toStagedFile (const jam::File& stagedFile, const jam::File& targetFile, std::string_view bytes);
 
     /** @brief Builds the failure of a write that did not complete.
      *
@@ -60,7 +60,7 @@ struct Writer
      *
      *  @return Failure that names the path and the reason, and ends with the rolled-back text (text::Diagnostics::rolledBack).
      */
-    static juce::Result getWriteFailure (std::string_view displayPath, std::string_view reason);
+    static jam::Result getWriteFailure (std::string_view displayPath, std::string_view reason);
 
     /** @brief Checks that a file can be replaced by a write.
      *
@@ -73,5 +73,5 @@ struct Writer
      *
      *  @return Ok when the file can be written, otherwise a failure that names the file.
      */
-    static juce::Result getWriteStatus (const juce::File& file, std::string_view displayPath);
+    static jam::Result getWriteStatus (const jam::File& file, std::string_view displayPath);
 };

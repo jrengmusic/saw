@@ -9,19 +9,19 @@ Transaction::Transaction (std::string_view newCommandName)
 {
 }
 
-bool Transaction::addTarget (const juce::File& targetFile)
+bool Transaction::addTarget (const jam::File& targetFile)
 {
     const auto [targetEntry, isInserted] { targetFiles.insert (targetFile) };
-    juce::ignoreUnused (targetEntry);
+    jam::ignoreUnused (targetEntry);
     return isInserted;
 }
 
-juce::Result Transaction::addFile (const juce::File& targetFile,
+jam::Result Transaction::addFile (const jam::File& targetFile,
                                    std::unique_ptr<TextDocument> originalDocument,
                                    LineDiff diff,
                                    int fileEditCount)
 {
-    assert (originalDocument != nullptr);
+    EXPECT (originalDocument != nullptr);
 
     if (fileEditCount > 0)
     {
@@ -38,17 +38,17 @@ juce::Result Transaction::addFile (const juce::File& targetFile,
         }
     }
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
-juce::Result Transaction::addFile (const juce::File& targetFile,
+jam::Result Transaction::addFile (const jam::File& targetFile,
                                    std::unique_ptr<TextDocument> originalDocument,
                                    std::unique_ptr<TextDocument> plannedDocument,
                                    bool isExisting,
                                    int fileEditCount)
 {
-    assert (originalDocument != nullptr);
-    assert (plannedDocument != nullptr);
+    EXPECT (originalDocument != nullptr);
+    EXPECT (plannedDocument != nullptr);
     totalEditCount += fileEditCount;
 
     if (not isExisting or originalDocument->getBytes().compare (plannedDocument->getBytes()) != 0)
@@ -61,7 +61,7 @@ juce::Result Transaction::addFile (const juce::File& targetFile,
         stagedFiles.add (StagedFile (targetFile, std::move (originalDocument), std::move (plannedDocument), jam::File::isExecutable (targetFile), isExisting, true, stagedFiles.size()));
     }
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
 Stdio::Output Transaction::run (const Arguments& arguments)
@@ -82,7 +82,7 @@ Stdio::Output Transaction::run (const Arguments& arguments)
     return runDryRun();
 }
 
-std::pair<juce::Result, int> Transaction::getExpectStatus (const Arguments& arguments)
+std::pair<jam::Result, int> Transaction::getExpectStatus (const Arguments& arguments)
 {
     if (arguments.contains (Id::applyOption) and not arguments.contains (Id::expectOption))
         return { Stdio::fail (text::Diagnostics::failApplyRequiresExpect), 0 };
@@ -92,7 +92,7 @@ std::pair<juce::Result, int> Transaction::getExpectStatus (const Arguments& argu
 
 Stdio::Output Transaction::getExpectMismatch (Stdio::Documents diff, int expectedCount, int actualCount)
 {
-    jam::Array<juce::Result> failures;
+    jam::Array<jam::Result> failures;
     failures.add (Stdio::fail (text::Diagnostics::failExpectMismatch,
                                expectedCount,
                                text::Diagnostics::foundEdits,
@@ -101,7 +101,7 @@ Stdio::Output Transaction::getExpectMismatch (Stdio::Documents diff, int expecte
     return Stdio::getOutput (Stdio::exitMismatch, std::move (diff), std::move (failures));
 }
 
-juce::Result Transaction::getRollbackFailure (std::string_view failure, std::string_view failedPath, const juce::Result& status, const jam::Strings& unrestoredPaths)
+jam::Result Transaction::getRollbackFailure (std::string_view failure, std::string_view failedPath, const jam::Result& status, const jam::Strings& unrestoredPaths)
 {
     static constexpr const char* pathSeparator { ", " };
     return Stdio::fail (failure,
@@ -114,10 +114,10 @@ juce::Result Transaction::getRollbackFailure (std::string_view failure, std::str
                         jam::Strings::getView (UndoCache::getBlobDirectory().getFullPathName()));
 }
 
-std::tuple<juce::Result, std::string_view, jam::Strings> Transaction::applyToStagedFiles (const jam::Array<StagedFile>& stagedFiles,
+std::tuple<jam::Result, std::string_view, jam::Strings> Transaction::applyToStagedFiles (const jam::Array<StagedFile>& stagedFiles,
                                                                                          std::string_view transactionId,
-                                                                                         const jam::Array<juce::File>& folders,
-                                                                                         const std::function<std::pair<juce::Result, bool> (const StagedFile&)>& function)
+                                                                                         const jam::Array<jam::File>& folders,
+                                                                                         const std::function<std::pair<jam::Result, bool> (const StagedFile&)>& function)
 {
     for (int index { 0 }; index < stagedFiles.size(); ++index)
     {
@@ -142,7 +142,7 @@ std::tuple<juce::Result, std::string_view, jam::Strings> Transaction::applyToSta
         }
     }
 
-    return { juce::Result::ok(), std::string_view {}, jam::Strings {} };
+    return { jam::Result::ok(), std::string_view {}, jam::Strings {} };
 }
 
 Stdio::Documents Transaction::getDiffDocuments (const jam::Array<StagedFile>& stagedFiles)
@@ -205,7 +205,7 @@ Stdio::Output Transaction::runCommit()
 
     if (commitStatus.failed())
     {
-        jam::Array<juce::Result> failures;
+        jam::Array<jam::Result> failures;
         failures.add (commitStatus);
         return Stdio::getOutput (Stdio::exitError, std::move (appliedSummary), std::move (failures));
     }
@@ -213,22 +213,22 @@ Stdio::Output Transaction::runCommit()
     return Stdio::getOutput (Stdio::exitSuccess, std::move (appliedSummary));
 }
 
-static juce::Result createFolders (const jam::Array<juce::File>& folders, std::string_view transactionId)
+static jam::Result createFolders (const jam::Array<jam::File>& folders, std::string_view transactionId)
 {
     int createdCount { 0 };
 
-    while (createdCount < folders.size() and jam::File::createDirectory (folders.at (createdCount)))
+    while (createdCount < folders.size() and folders.at (createdCount).createDirectory().wasOk())
         ++createdCount;
 
     if (createdCount == folders.size())
-        return juce::Result::ok();
+        return jam::Result::ok();
 
     Transaction::removeEmptyFolders (folders);
     UndoCache::removeTransaction (transactionId);
     return Writer::getWriteFailure (jam::Strings::getView (folders.at (createdCount).getFullPathName()), text::Diagnostics::failOverwriteFailed);
 }
 
-static std::pair<juce::Result, jam::String> getCommitFailure (std::string_view transactionId, const juce::Result& commitStatus, std::string_view failedPath, const jam::Strings& unrestoredPaths)
+static std::pair<jam::Result, jam::String> getCommitFailure (std::string_view transactionId, const jam::Result& commitStatus, std::string_view failedPath, const jam::Strings& unrestoredPaths)
 {
     if (unrestoredPaths.size() == 0)
     {
@@ -239,7 +239,7 @@ static std::pair<juce::Result, jam::String> getCommitFailure (std::string_view t
     return { Transaction::getRollbackFailure (text::Diagnostics::failWrite, failedPath, commitStatus, unrestoredPaths), {} };
 }
 
-std::pair<juce::Result, jam::String> Transaction::commit()
+std::pair<jam::Result, jam::String> Transaction::commit()
 {
     const auto folders (getMissingFolders());
     const auto [stageStatus, txId] { UndoCache::addTransaction (commandName, stagedFiles, folders) };
@@ -265,9 +265,9 @@ std::pair<juce::Result, jam::String> Transaction::commit()
     return { publishStatus, txId };
 }
 
-static void addMissingFolders (jam::Array<juce::File>& folders, const juce::File& targetFile)
+static void addMissingFolders (jam::Array<jam::File>& folders, const jam::File& targetFile)
 {
-    juce::File folder { targetFile.getParentDirectory() };
+    jam::File folder { targetFile.getParentDirectory() };
 
     while (not folder.exists() and not folders.contains (folder))
     {
@@ -276,9 +276,9 @@ static void addMissingFolders (jam::Array<juce::File>& folders, const juce::File
     }
 }
 
-jam::Array<juce::File> Transaction::getMissingFolders() const
+jam::Array<jam::File> Transaction::getMissingFolders() const
 {
-    jam::Array<juce::File> folders;
+    jam::Array<jam::File> folders;
 
     for (int index { 0 }; index < stagedFiles.size(); ++index)
     {
@@ -292,8 +292,8 @@ jam::Array<juce::File> Transaction::getMissingFolders() const
     return folders;
 }
 
-void Transaction::removeEmptyFolders (const jam::Array<juce::File>& folders)
+void Transaction::removeEmptyFolders (const jam::Array<jam::File>& folders)
 {
     for (int index { folders.size() - 1 }; index >= 0; --index)
-        juce::ignoreUnused (jam::File::deleteFile (folders.at (index)));
+        jam::ignoreUnused (folders.at (index).deleteFile());
 }

@@ -21,7 +21,7 @@ static constexpr int verbArgumentIndex { 0 };
 static std::string_view getResource (std::string_view resourceFileName)
 {
     const auto [data, size] { BinaryData::fetcher (resourceFileName.data()) };
-    assert (data != nullptr);
+    EXPECT (data != nullptr);
     return { static_cast<const char*> (data), static_cast<size_t> (size) };
 }
 
@@ -60,6 +60,7 @@ static Stdio::Output getBannerAndHelp()
         jam::String banner;
         appendBanner (banner);
         jam::Codec::Utf8::appendEncoded (banner, Chars::newline);
+        documents.add (TextDocument::fromText (std::move (banner), {}));
         documents.add (TextDocument::fromView (getResource (files::sawHelp), {}));
         return Stdio::getOutput (Stdio::exitSuccess, std::move (documents));
     }
@@ -73,28 +74,28 @@ static Stdio::Output getLimitedOutput (Stdio::Output output, bool isLimited)
         return output;
 
     auto [limitedOutput, remainingBytes, printedLines, omittedLines] { Stdio::getLimitedOutput (std::move (output), Stdio::outputLimitBytes, 0) };
-    juce::ignoreUnused (remainingBytes, printedLines, omittedLines);
+    jam::ignoreUnused (remainingBytes, printedLines, omittedLines);
     return std::move (limitedOutput);
 }
 
-static Stdio::Output runGlobalOption (juce::Span<const std::string_view> arguments)
+static Stdio::Output runGlobalOption (jam::Span<const std::string_view> arguments)
 {
     const auto argumentCount { static_cast<int> (arguments.size()) };
     const auto isLimitLifted { argumentCount == Arguments::firstOptionIndex + 1
-                               and Arguments::matchesOption (arguments[static_cast<size_t> (Arguments::firstOptionIndex)], Id::noLimitOption) };
+                               and Arguments::matchesOption (arguments.at (static_cast<size_t> (Arguments::firstOptionIndex)), Id::noLimitOption) };
 
     if (argumentCount > Arguments::firstOptionIndex + (isLimitLifted ? 1 : 0))
-        return getLimitedOutput (Stdio::getFailure (text::Diagnostics::failFlagUnknown, arguments[static_cast<size_t> (Arguments::firstOptionIndex)]), true);
+        return getLimitedOutput (Stdio::getFailure (text::Diagnostics::failFlagUnknown, arguments.at (static_cast<size_t> (Arguments::firstOptionIndex))), true);
 
-    if (Arguments::matchesOption (arguments[static_cast<size_t> (verbArgumentIndex)], Id::versionOption))
+    if (Arguments::matchesOption (arguments.at (static_cast<size_t> (verbArgumentIndex)), Id::versionOption))
         return getLimitedOutput (Stdio::getOutput (Stdio::exitSuccess, Stdio::getDocuments (Stdio::getVersionLine())), not isLimitLifted);
 
     return getLimitedOutput (getBannerAndHelp(), not isLimitLifted);
 }
 
-static Stdio::Output runVerb (juce::Span<const std::string_view> arguments, const Input::Source& input)
+static Stdio::Output runVerb (jam::Span<const std::string_view> arguments, const Input::Source& input)
 {
-    const auto verbArgument { arguments[static_cast<size_t> (verbArgumentIndex)] };
+    const auto verbArgument { arguments.at (static_cast<size_t> (verbArgumentIndex)) };
     static const std::array verbs
     {
         std::make_tuple (Id::find, files::findHelp, files::findDocument, &Find::getArguments, &Find::run),
@@ -116,7 +117,7 @@ static Stdio::Output runVerb (juce::Span<const std::string_view> arguments, cons
                                     [&verbArgument] (const auto& entry)
                                     {
                                         const auto& [verbName, helpFileName, documentFileName, getVerbArguments, runVerbArguments] { entry };
-                                        juce::ignoreUnused (helpFileName, documentFileName, getVerbArguments, runVerbArguments);
+                                        jam::ignoreUnused (helpFileName, documentFileName, getVerbArguments, runVerbArguments);
                                         return verbName.compare (verbArgument) == 0;
                                     }) };
 
@@ -128,7 +129,7 @@ static Stdio::Output runVerb (juce::Span<const std::string_view> arguments, cons
     }
 
     const auto& [verbName, helpFileName, documentFileName, getVerbArguments, runVerbArguments] { *verb };
-    juce::ignoreUnused (verbName);
+    jam::ignoreUnused (verbName);
     const auto verbArguments { getVerbArguments (arguments) };
 
     if (verbArguments.contains (Id::helpOption))
@@ -137,12 +138,12 @@ static Stdio::Output runVerb (juce::Span<const std::string_view> arguments, cons
     return getLimitedOutput (runVerbArguments (verbArguments, input), not verbArguments.contains (Id::noLimitOption));
 }
 
-Stdio::Output CommandLine::run (juce::Span<const std::string_view> arguments, const Input::Source& input)
+Stdio::Output CommandLine::run (jam::Span<const std::string_view> arguments, const Input::Source& input)
 {
     if (static_cast<int> (arguments.size()) <= verbArgumentIndex)
         return getLimitedOutput (getBannerAndHelp(), true);
 
-    const auto firstArgument { arguments[static_cast<size_t> (verbArgumentIndex)] };
+    const auto firstArgument { arguments.at (static_cast<size_t> (verbArgumentIndex)) };
 
     if (Arguments::matchesOption (firstArgument, Id::helpOption)
         or Arguments::matchesOption (firstArgument, Id::versionOption))

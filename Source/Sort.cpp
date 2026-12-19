@@ -17,7 +17,7 @@ static size_t getDigitsEnd (std::string_view text, size_t start)
 {
     size_t digitsEnd { start };
 
-    while (digitsEnd < text.size() and juce::CharacterFunctions::isDigit (text.at (digitsEnd)))
+    while (digitsEnd < text.size() and jam::Codec::Ascii::isDigit (text.at (digitsEnd)))
         ++digitsEnd;
 
     return digitsEnd;
@@ -211,7 +211,7 @@ static Stdio::Output runStandardInput (const Arguments& arguments, const Input::
     return getSortedOutput (arguments, documents, lines);
 }
 
-static Stdio::Output runFiles (const Arguments& arguments, juce::Span<const std::string_view> rawPaths)
+static Stdio::Output runFiles (const Arguments& arguments, jam::Span<const std::string_view> rawPaths)
 {
     const auto [readStatus, files] { Paths::getReadableFiles (rawPaths, {}, {}, false, false) };
 
@@ -234,7 +234,7 @@ static Stdio::Output runFiles (const Arguments& arguments, juce::Span<const std:
     return getSortedOutput (arguments, documents, lines);
 }
 
-Arguments Sort::getArguments (juce::Span<const std::string_view> argumentList)
+Arguments Sort::getArguments (jam::Span<const std::string_view> argumentList)
 {
     return Arguments { argumentList, { Id::sortNumericOption, Id::sortReverseOption, Id::sortUniqueOption, Id::sortCountOption }, {}, {} };
 }

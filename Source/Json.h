@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Arguments.h"
 #include "Input.h"
 #include "Stdio.h"
@@ -18,7 +17,7 @@ struct Json
      *
      *  @return The parsed arguments.
      */
-    static Arguments getArguments (juce::Span<const std::string_view> argumentList);
+    static Arguments getArguments (jam::Span<const std::string_view> argumentList);
 
     /** @brief Runs the verb: the test runner for --run-tests, the version or build information, or the filter.
      *

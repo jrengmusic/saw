@@ -7,12 +7,12 @@
 #include "Transaction.h"
 #include "generated/Generated.h"
 
-static std::pair<juce::Result, std::unique_ptr<TextDocument>> getOriginalDocument (bool isExisting, const juce::File& targetFile, std::string_view path)
+static std::pair<jam::Result, std::unique_ptr<TextDocument>> getOriginalDocument (bool isExisting, const jam::File& targetFile, std::string_view path)
 {
     if (isExisting)
         return TextDocument::fromTextFile (targetFile, path, Input::allBytes);
 
-    return { juce::Result::ok(), TextDocument::fromInput (nullptr, path) };
+    return { jam::Result::ok(), TextDocument::fromInput (nullptr, path) };
 }
 
 static std::unique_ptr<TextDocument> getPlannedDocument (bool isAppending, const TextDocument& originalDocument, std::unique_ptr<Input> standardInput, std::string_view path)
@@ -58,7 +58,7 @@ static Stdio::Output runWrite (const Arguments& arguments, std::string_view path
     return transaction.run (arguments);
 }
 
-Arguments Write::getArguments (juce::Span<const std::string_view> argumentList)
+Arguments Write::getArguments (jam::Span<const std::string_view> argumentList)
 {
     return Arguments { argumentList, { Id::applyOption, Id::appendOption }, { Id::expectOption }, {} };
 }

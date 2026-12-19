@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Arguments.h"
 #include "NonPrintable.h"
 
@@ -39,13 +38,13 @@ public:
      *
      *  @return The parsed arguments.
      */
-    static Arguments getArguments (juce::Span<const std::string_view> argumentList);
+    static Arguments getArguments (jam::Span<const std::string_view> argumentList);
 
     /** @brief Returns the first failure of the command line, of the configuration, and of the option values, or ok.
      *
      *  @return The status.
      */
-    const juce::Result& getStatus() const noexcept;
+    const jam::Result& getStatus() const noexcept;
 
     /** @brief The notation of the non-printable bytes, from the nonprintable-notation option, or unicode by default. */
     const NonPrintable::Notation notation;
@@ -76,7 +75,7 @@ public:
     /** @brief True when the sanitize choice enables sanitizing for the terminal. False by default. */
     const bool isSanitizing;
     /** @brief The values of the line-range option, in the order given. */
-    const juce::Span<const std::string_view> lineRangeTexts;
+    const jam::Span<const std::string_view> lineRangeTexts;
     /** @brief The file name shown in the header, from the file-name option, or empty. */
     const std::string_view fileName;
     /** @brief The language name, from the language option, or empty. */
@@ -88,7 +87,7 @@ public:
     /** @brief The colour mode, from the force-colour option, which gives always, or from the colour option. Automatic by default. */
     const Choice colourMode;
     /** @brief The values of the highlight-line option, in the order given. */
-    const juce::Span<const std::string_view> highlightRangeTexts;
+    const jam::Span<const std::string_view> highlightRangeTexts;
     /** @brief True when the diff option answers. */
     const bool isDiff;
     /** @brief The number of diff context lines, from the diff-context option. The default is zero. */
@@ -96,11 +95,11 @@ public:
     /** @brief The paging mode. The no-paging option, or the plain option given twice, gives never. Automatic by default. */
     const Choice pagingMode;
     /** @brief The values of the ignored-suffix option, in the order given. */
-    const juce::Span<const std::string_view> ignoredSuffixes;
+    const jam::Span<const std::string_view> ignoredSuffixes;
     /** @brief The values of the map-syntax option, in the order given. */
-    const juce::Span<const std::string_view> syntaxMappings;
+    const jam::Span<const std::string_view> syntaxMappings;
 
 private:
     /** @brief The first failure of the command line, of the configuration, and of the option values, or ok. */
-    const juce::Result status;
+    const jam::Result status;
 };

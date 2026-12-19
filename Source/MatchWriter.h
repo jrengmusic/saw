@@ -57,7 +57,7 @@ public:
      *
      *  @return Status result. It fails when the pattern fails on a line.
      */
-    juce::Result addMatch (const Pattern& pattern, size_t lineStart, size_t newlinePos);
+    jam::Result addMatch (const Pattern& pattern, size_t lineStart, size_t newlinePos);
 
     /** @brief Appends the trailing context and returns the output.
      *
@@ -98,7 +98,7 @@ private:
      *
      *  @return Status result. It fails when the pattern fails on the line.
      */
-    juce::Result appendOnlyMatches (const Pattern& pattern, int lineNumber, std::string_view line);
+    jam::Result appendOnlyMatches (const Pattern& pattern, int lineNumber, std::string_view line);
 
     /** @brief Appends the context line that starts at a byte offset.
      *

@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "IgnoreRules.h"
 #include "Input.h"
 #include "generated/Generated.h"
@@ -13,7 +12,7 @@ struct Paths
     /** @brief Kind of directory entry reported during a walk. */
     enum class EntryType { file, directory, symlink };
     /** @brief Entry metadata: byte size, modification time in Unix milliseconds, and POSIX permission bits. */
-    using Metadata = std::tuple<juce::int64, juce::int64, int>;
+    using Metadata = std::tuple<int64_t, int64_t, int>;
     /** @brief One entry slot in a folder listing: display path offset, display path length, entry type, and metadata. */
     using ListedEntry = std::tuple<size_t, size_t, EntryType, Metadata>;
     /** @brief Directory listing: contiguous display-path buffer, entry slots, gitignore presence, and skipped count. */
@@ -22,8 +21,8 @@ struct Paths
     using ListedFolder = std::pair<Folder, Listing>;
     /** @brief Handle to one entry inside a shared ListedFolder, by slot index. */
     using ListedFile = std::pair<std::shared_ptr<const ListedFolder>, int>;
-    /** @brief Explicit command-line file: display path paired with its resolved juce::File. */
-    using NamedFile = std::pair<jam::String, juce::File>;
+    /** @brief Explicit command-line file: display path paired with its resolved jam::File. */
+    using NamedFile = std::pair<jam::String, jam::File>;
     /** @brief One resolved input entry: a walked listing slot, an explicit named file, or standard input. */
     using Entry = std::variant<ListedFile, NamedFile, Input::StandardInput>;
 
@@ -35,7 +34,7 @@ struct Paths
      *  The path is the raw path that the user gave, or the display path of a folder that could not be read.
      *  The two lists have the same length, and the path at each index is paired with the result at that index.
      */
-    using Failures = std::pair<jam::Strings, jam::Array<juce::Result>>;
+    using Failures = std::pair<jam::Strings, jam::Array<jam::Result>>;
 
     /** @brief Expands file and directory paths into sorted entries.
      *
@@ -59,9 +58,9 @@ struct Paths
      *  entry first among entries with the same display path, and the duplicate removal keeps the first entry.
      *  The duplicate removal runs only when more than one raw path is given.
      */
-    static std::tuple<Failures, jam::Array<Entry>, int> getFiles (juce::Span<const std::string_view> rawPaths,
-                                                                  juce::Span<const std::string_view> includeGlobs,
-                                                                  juce::Span<const std::string_view> excludeGlobs,
+    static std::tuple<Failures, jam::Array<Entry>, int> getFiles (jam::Span<const std::string_view> rawPaths,
+                                                                  jam::Span<const std::string_view> includeGlobs,
+                                                                  jam::Span<const std::string_view> excludeGlobs,
                                                                   bool isIncludingHidden,
                                                                   bool isIgnoringRules,
                                                                   std::optional<int> maxDepth = std::nullopt,
@@ -79,9 +78,9 @@ struct Paths
      *  @return Pair of: the result of the first failure in path order, or ok; and the entries, sorted by
      *          display path. The entries are empty when a failure exists.
      */
-    static std::pair<juce::Result, jam::Array<Entry>> getReadableFiles (juce::Span<const std::string_view> rawPaths,
-                                                                        juce::Span<const std::string_view> includeGlobs,
-                                                                        juce::Span<const std::string_view> excludeGlobs,
+    static std::pair<jam::Result, jam::Array<Entry>> getReadableFiles (jam::Span<const std::string_view> rawPaths,
+                                                                        jam::Span<const std::string_view> includeGlobs,
+                                                                        jam::Span<const std::string_view> excludeGlobs,
                                                                         bool isIncludingHidden,
                                                                         bool isIgnoringRules);
 
@@ -96,7 +95,7 @@ struct Paths
      *  @return Tuple of: the failures; the explicit entries of the named files; and the folders, each as a pair
      *          of its raw path and its resolved folder.
      */
-    static std::tuple<Failures, jam::Array<Entry>, jam::Array<std::pair<std::string_view, juce::File>>> getClassifiedPaths (juce::Span<const std::string_view> rawPaths);
+    static std::tuple<Failures, jam::Array<Entry>, jam::Array<std::pair<std::string_view, jam::File>>> getClassifiedPaths (jam::Span<const std::string_view> rawPaths);
 
     /** @brief Converts a raw path to the form that is shown to the user.
      *
@@ -124,21 +123,21 @@ struct Paths
      */
     static std::string_view getDisplayPath (const Entry& entry);
 
-    /** @brief Resolves a ListedFile handle to its juce::File on disk.
+    /** @brief Resolves a ListedFile handle to its jam::File on disk.
      *
      *  @param listedFile The listing handle.
      *
-     *  @return Resolved juce::File.
+     *  @return Resolved jam::File.
      */
-    static juce::File getFile (const ListedFile& listedFile);
+    static jam::File getFile (const ListedFile& listedFile);
 
-    /** @brief Resolves any Entry to its juce::File on disk, or an empty File for standard input.
+    /** @brief Resolves any Entry to its jam::File on disk, or an empty File for standard input.
      *
      *  @param entry The entry.
      *
-     *  @return Resolved juce::File, or empty File for standard input.
+     *  @return Resolved jam::File, or empty File for standard input.
      */
-    static juce::File getFile (const Entry& entry);
+    static jam::File getFile (const Entry& entry);
 
     /** @brief Returns the ListedEntry slot (entry type and metadata) for any Entry.
      *
@@ -148,7 +147,7 @@ struct Paths
      *
      *  @return Ok paired with the ListedEntry, or a read failure paired with a default slot.
      */
-    static std::pair<juce::Result, ListedEntry> getListedEntry (const Entry& entry);
+    static std::pair<jam::Result, ListedEntry> getListedEntry (const Entry& entry);
 
     /** @brief Tells whether an Entry was named explicitly on the command line rather than discovered by walking.
      *
@@ -169,7 +168,7 @@ struct Paths
      *
      *  @return The physical target, or the raw path against the working folder when it cannot be resolved.
      */
-    static juce::File getLinkedTarget (std::string_view rawPath);
+    static jam::File getLinkedTarget (std::string_view rawPath);
 
     /** @brief Tests whether a text matches a wildcard pattern, where `*` matches any run of characters and `?` matches one character.
      *
@@ -191,7 +190,7 @@ struct Paths
      *
      *  @return The file that exists, or an empty File when no folder holds it.
      */
-    static juce::File getCarriedFile (std::string_view libraryName, std::string_view fileName);
+    static jam::File getCarriedFile (std::string_view libraryName, std::string_view fileName);
 
     /** @brief Calls a function with the name of each regular file in one folder. The walk does not recurse.
      *
@@ -201,7 +200,7 @@ struct Paths
      *  @param directory The folder to list.
      *  @param function  The function that receives each file name. The view is valid only during the call.
      */
-    static void applyToFileNames (const juce::File& directory, const std::function<void (std::string_view)>& function);
+    static void applyToFileNames (const jam::File& directory, const std::function<void (std::string_view)>& function);
 
     /** @brief Appends the failures of addedFailures to failures, keeping each path paired with its result.
      *
@@ -210,7 +209,7 @@ struct Paths
      */
     static void addFailures (Failures& failures, Failures&& addedFailures);
 
-    static jam::Array<juce::Result> getFailureResults (const Failures& failures);
+    static jam::Array<jam::Result> getFailureResults (const Failures& failures);
 
     /** @brief Walks each root and reports each included file. Returns each unreadable folder.
      *
@@ -238,9 +237,9 @@ struct Paths
      *  @return The unreadable folders, each with its display path and its read failure, and the count of entries that the walk skipped.
      *          The order of the folders depends on the walk, so it is not defined.
      */
-    static std::pair<Failures, int> applyToDirectories (const jam::Array<std::pair<std::string_view, juce::File>>& roots,
-                                                        juce::Span<const std::string_view> includeGlobs,
-                                                        juce::Span<const std::string_view> excludeGlobs,
+    static std::pair<Failures, int> applyToDirectories (const jam::Array<std::pair<std::string_view, jam::File>>& roots,
+                                                        jam::Span<const std::string_view> includeGlobs,
+                                                        jam::Span<const std::string_view> excludeGlobs,
                                                         bool isIncludingHidden,
                                                         bool isIgnoringRules,
                                                         const std::function<void (int)>& onWorkerCount,

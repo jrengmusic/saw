@@ -1,23 +1,28 @@
 {
+  "instructions": "SAW (Safe Atomic Writer) is one deterministic tool for search, read, JSON, diff, and atomic file edits. Use SAW instead of sed, grep, rg, awk, find, fd, jq, cat, bat, head, tail, cut, wc, sort, uniq, diff, and cmp.\n\nCall the single tool run with arguments (verb first, omit saw) and directory. Pass optional stdin for text input.\n\nVerbs (13): find, replace, lines, fields, patch, undo, excerpt, json, page, write, count, sort, diff.\n\nTwo-gate write protocol:\n- Mutating verbs preview changes by default and write zero bytes.\n- Pass --apply --expect N to write edits on replace, lines, patch, and write.\n- Run undo <tx-id> to preview a reversal. Pass --apply to restore files.\n- Each applied transaction stores backups and SHA-256 hashes before and after the edit.",
   "tools": [
     {
       "name": "run",
       "title": "Run a saw command",
+      "description": "Runs one SAW command for literal or regex search, replace, line range edits, block patch batches, excerpt extraction, JSON and JSONL jq 1.8.2 filtering, file listing with metadata, page output, fields extraction, count, sort, diff, write or append, and undo. Pass the verb first in arguments without the saw prefix.\n\nTwo-gate write and undo protocol:\n1. Dry-run by default: mutating verbs preview diffs and write zero bytes.\n2. Explicit two-gate write: --apply requires --expect N on replace, lines, patch, and write.\n3. Literal by default: search and replacement match exact bytes. Pass -r to enable regex.\n4. Atomic transactions: SAW swaps complete new files in one step and rolls back on failure.\n5. Verified undo: every --apply saves pre-edit files and SHA-256 hashes (rolling cache of 32). Pass undo <tx-id> to preview or undo <tx-id> --apply to reverse.\n6. Deterministic output: SAW sorts results by normalized UTF-8 path, line number, and byte offset.\n7. Exact preservation: SAW keeps LF or CRLF endings, trailing newlines, symlink targets, and metadata.\n\nVerbs:\n- find <pattern> [path...] [options]: search files or stdin for literal or regex text, or list files with --files.\n- replace <find> <with> [path...] [options]: replace literal or regex matches across files.\n- lines <range> [path...] [options]: read, delete, replace, or insert 1-based line ranges.\n- fields <spec> [path...] [options]: extract and format delimited columns from lines.\n- patch [options]: apply a JSON batch of edits in one atomic transaction (JSON array via stdin or --file).\n- undo <tx-id> [options]: inspect and reverse applied transactions (--list lists saved ids).\n- excerpt [target...] [options]: return exact line blocks from files with receipt and hash.\n- json [options] <filter> [file...]: run a jq 1.8.2 filter over JSON or JSONL input.\n- page [path...] [options]: print file or stdin bytes verbatim, or render with line range.\n- write <path> [--append] [--apply --expect 1]: write or append stdin to one file verbatim.\n- count [path...] [options]: count lines, words, and bytes of files or stdin.\n- sort [path...] [options]: sort lines of files or stdin as one line set.\n- diff [options] <file> <file|->: compare two files or stdin and print unified diff.\n\nKey flags:\n- find: -r (regex), -i (ignore case), --files (list files), --max-depth <N>, --type <f|d>, --include <glob>, --exclude <glob>, --json (file metadata JSONL), -n (line numbers), --hash.\n- replace: -r (regex), -i (ignore case), --apply, --expect <N>, --include <glob>, --exclude <glob>.\n- lines: -n (line numbers), --hash, --delete, --replace <text>, --insert-before <text>, --insert-after <text>, --stdin, --verify-hash <hhhh>, --apply, --expect <N>.\n- page: -r <range> (line range), --no-limit.\n- write: --append, --apply, --expect 1.\n- patch: --file <path>, --apply, --expect <N>.\n- diff: -q (quiet status).\n- undo: --list, --apply.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "arguments": {
             "type": "array",
+            "description": "Command arguments, verb first, without the leading saw token (for example [\"find\", \"needle\", \".\"]).",
             "items": {
               "type": "string"
             },
             "minItems": 1
           },
           "directory": {
-            "type": "string"
+            "type": "string",
+            "description": "Absolute working directory for relative paths in the command."
           },
           "stdin": {
-            "type": "string"
+            "type": "string",
+            "description": "Optional UTF-8 standard input text for commands that read stdin (such as write, patch, json, find, or lines)."
           }
         },
         "required": [

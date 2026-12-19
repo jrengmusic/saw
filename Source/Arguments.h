@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 
 /** @brief Parses command-line flags, value options, `--` terminator, and positional arguments.
  */
@@ -43,7 +43,7 @@ public:
      *  @param valueOptions         Options that take the next argument as their value.
      *  @param optionalValueOptions Options that take the next argument as their value, unless `--stdin` applies.
      */
-    Arguments (juce::Span<const std::string_view> arguments,
+    Arguments (jam::Span<const std::string_view> arguments,
                std::initializer_list<std::string_view> flagOptions,
                std::initializer_list<std::string_view> valueOptions,
                std::initializer_list<std::string_view> optionalValueOptions);
@@ -57,7 +57,7 @@ public:
      *  @param options   The option table: each option text with its option type.
      *  @param grammar   The grammar of the option values.
      */
-    Arguments (juce::Span<const std::string_view> arguments,
+    Arguments (jam::Span<const std::string_view> arguments,
                std::initializer_list<std::pair<std::string_view, OptionType>> options,
                Grammar grammar);
 
@@ -87,14 +87,14 @@ public:
      *
      *  @return Status result paired with an exclusive-end line range.
      */
-    static std::pair<juce::Result, juce::Range<int>> getLineRange (std::string_view rangeText,
+    static std::pair<jam::Result, jam::Range<int>> getLineRange (std::string_view rangeText,
                                                                    bool allowZeroStart);
 
     /** @brief Returns the parse status recorded during construction.
      *
      *  @return Result indicating success, unknown flag, or missing option value.
      */
-    const juce::Result& getStatus() const noexcept;
+    const jam::Result& getStatus() const noexcept;
 
     /** @brief Tests whether an option was matched as a flag or as a value option.
      *
@@ -122,7 +122,7 @@ public:
      *
      *  @return All values of the option. The list is empty when the option is absent.
      */
-    juce::Span<const std::string_view> getValues (std::string_view option) const;
+    jam::Span<const std::string_view> getValues (std::string_view option) const;
 
     /** @brief Returns how many times a flag option was matched.
      *
@@ -159,7 +159,7 @@ public:
      *
      *  @return The positionals from firstIndex to the end. The span is empty when firstIndex equals the size.
      */
-    juce::Span<const std::string_view> getPositionals (int firstIndex) const noexcept;
+    jam::Span<const std::string_view> getPositionals (int firstIndex) const noexcept;
 
     /** @brief Returns the positional mode that was in effect when a positional was added.
      *
@@ -194,13 +194,13 @@ public:
      *
      *  @return Status result paired with the parsed value, or with the default when the option is absent.
      */
-    std::pair<juce::Result, int> getInteger (std::string_view option, int minimumValue, int defaultValue) const;
+    std::pair<jam::Result, int> getInteger (std::string_view option, int minimumValue, int defaultValue) const;
 
     /** @brief Resolves the `--lines` option or returns `[1, openRangeEnd)` when omitted.
      *
      *  @return Status result paired with the half-open line filter range.
      */
-    std::pair<juce::Result, juce::Range<int>> getLineRangeFilter() const;
+    std::pair<jam::Result, jam::Range<int>> getLineRangeFilter() const;
 
 private:
     /** @brief Tests whether a list of matched option texts holds the option text.
@@ -231,7 +231,7 @@ private:
      *  @return The matched entry, or an empty optional when neither an entry nor the help option matches.
      */
     static std::optional<std::pair<std::string_view, OptionType>> getMatchingOption (std::string_view argument,
-                                                                                     juce::Span<const std::pair<std::string_view, OptionType>> options);
+                                                                                     jam::Span<const std::pair<std::string_view, OptionType>> options);
 
     /** @brief Reports whether an argument is an option: a leading dash followed by a character that is not a digit.
      *
@@ -281,8 +281,8 @@ private:
      *  @param options   The option table.
      *  @param grammar   The grammar of the option values.
      */
-    void setParsedArguments (juce::Span<const std::string_view> arguments,
-                             juce::Span<const std::pair<std::string_view, OptionType>> options,
+    void setParsedArguments (jam::Span<const std::string_view> arguments,
+                             jam::Span<const std::pair<std::string_view, OptionType>> options,
                              Grammar grammar);
 
     /** @brief Handles one argument token: an option table match, or a token that matches no entry.
@@ -297,10 +297,10 @@ private:
      *
      *  @return The index of the next token to parse.
      */
-    int addToken (juce::Span<const std::string_view> arguments,
+    int addToken (jam::Span<const std::string_view> arguments,
                   int index,
                   std::string_view token,
-                  juce::Span<const std::pair<std::string_view, OptionType>> options,
+                  jam::Span<const std::pair<std::string_view, OptionType>> options,
                   Grammar grammar);
 
     /** @brief Handles a token that matches no option table entry: a short flag group, an unknown flag, or a positional.
@@ -315,10 +315,10 @@ private:
      *
      *  @return The index of the next token to parse.
      */
-    int addUnmatchedToken (juce::Span<const std::string_view> arguments,
+    int addUnmatchedToken (jam::Span<const std::string_view> arguments,
                            int index,
                            std::string_view token,
-                           juce::Span<const std::pair<std::string_view, OptionType>> options,
+                           jam::Span<const std::pair<std::string_view, OptionType>> options,
                            Grammar grammar);
 
     /** @brief Handles one letter of a short flag group, such as `-abc`, at the given letter index.
@@ -334,11 +334,11 @@ private:
      *
      *  @return The index of the next token to parse.
      */
-    int addShortLetter (juce::Span<const std::string_view> arguments,
+    int addShortLetter (jam::Span<const std::string_view> arguments,
                         int index,
                         std::string_view argument,
                         size_t letterIndex,
-                        juce::Span<const std::pair<std::string_view, OptionType>> options,
+                        jam::Span<const std::pair<std::string_view, OptionType>> options,
                         Grammar grammar);
 
     /** @brief Records one option match, and returns the index of the next token.
@@ -354,7 +354,7 @@ private:
      *
      *  @return The index of the next token to parse.
      */
-    int addOption (juce::Span<const std::string_view> arguments,
+    int addOption (jam::Span<const std::string_view> arguments,
                    int index,
                    std::pair<std::string_view, OptionType> option,
                    std::string_view token,
@@ -373,7 +373,7 @@ private:
      *  @return True when the option is recorded as a flag.
      */
     bool isWithoutValue (std::pair<std::string_view, OptionType> option,
-                         juce::Span<const std::string_view> arguments,
+                         jam::Span<const std::string_view> arguments,
                          int index,
                          Grammar grammar) const;
 
@@ -407,7 +407,7 @@ private:
      *
      *  @return The index of the next token to parse.
      */
-    int addValues (juce::Span<const std::string_view> arguments,
+    int addValues (jam::Span<const std::string_view> arguments,
                    int index,
                    std::string_view option,
                    std::string_view token,
@@ -445,7 +445,7 @@ private:
     int addFailure (std::string_view failure, std::string_view token, int nextIndex);
 
     /** @brief The first parse failure, or ok. Later failures do not replace it. */
-    juce::Result status { juce::Result::ok() };
+    jam::Result status { jam::Result::ok() };
 
     /** @brief The option texts of the flags that were matched, in the order matched. */
     jam::Array<std::string_view> matchedFlags;

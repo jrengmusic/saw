@@ -64,7 +64,7 @@ static void appendBlock (jam::String& output,
                          int endLine)
 {
     constexpr int blockHashLength { 16 };
-    const auto blockBytes { document.getLineBytes (juce::Range<int> { startLine, endLine + 1 }) };
+    const auto blockBytes { document.getLineBytes (jam::Range<int> { startLine, endLine + 1 }) };
     const std::string_view escapedMarker { isPlainText (blockBytes) ? std::string_view {} : std::string_view { text::Diagnostics::excerptEscaped } };
     jam::String::appendBytes (output, text::Formats::excerptHeader);
     jam::String::appendDecimal (output, targetNumber);
@@ -258,7 +258,7 @@ static std::pair<bool, Stdio::Documents> getTargetBlock (int targetNumber, std::
                             isText);
 }
 
-static std::tuple<juce::Result, std::unique_ptr<Input>, jam::Array<std::string_view>> getTargets (const Input::Source& input)
+static std::tuple<jam::Result, std::unique_ptr<Input>, jam::Array<std::string_view>> getTargets (const Input::Source& input)
 {
     if (Stdio::isTerminalInput (input))
         return { Stdio::fail (text::Diagnostics::failExcerptRequiresTarget), nullptr, jam::Array<std::string_view> {} };
@@ -271,7 +271,7 @@ static std::tuple<juce::Result, std::unique_ptr<Input>, jam::Array<std::string_v
     jam::Array<std::string_view> targets;
     const auto inputText { standardInput->getBytes() };
 
-    TextDocument::applyToLines (inputText, juce::Range<int> (1, Input::allLines), [&targets] (int, std::string_view line)
+    TextDocument::applyToLines (inputText, jam::Range<int> (1, Input::allLines), [&targets] (int, std::string_view line)
     {
         if (not line.empty())
             targets.add (line);
@@ -282,10 +282,10 @@ static std::tuple<juce::Result, std::unique_ptr<Input>, jam::Array<std::string_v
     if (targets.isEmpty())
         return { Stdio::fail (text::Diagnostics::failExcerptRequiresTarget), nullptr, jam::Array<std::string_view> {} };
 
-    return { juce::Result::ok(), std::move (standardInput), std::move (targets) };
+    return { jam::Result::ok(), std::move (standardInput), std::move (targets) };
 }
 
-static Stdio::Output getOutput (juce::Span<const std::string_view> targets, int contextLines, bool isText)
+static Stdio::Output getOutput (jam::Span<const std::string_view> targets, int contextLines, bool isText)
 {
     const int targetCount { static_cast<int> (targets.size()) };
     jam::Array<bool> foundFlags;
@@ -295,7 +295,7 @@ static Stdio::Output getOutput (juce::Span<const std::string_view> targets, int 
 
     Jobs::run (targetCount, [targets, contextLines, isText, &foundFlags, &blockDocuments] (int index)
                {
-                   auto [isFound, documents] { getTargetBlock (index + 1, targets[static_cast<size_t> (index)], contextLines, isText) };
+                   auto [isFound, documents] { getTargetBlock (index + 1, targets.at (static_cast<size_t> (index)), contextLines, isText) };
                    foundFlags.at (index) = isFound;
                    blockDocuments.at (index) = std::move (documents);
                });
@@ -326,7 +326,7 @@ static Stdio::Output getOutput (juce::Span<const std::string_view> targets, int 
     return Stdio::getOutput (exitCode, std::move (documents));
 }
 
-Arguments Excerpt::getArguments (juce::Span<const std::string_view> argumentList)
+Arguments Excerpt::getArguments (jam::Span<const std::string_view> argumentList)
 {
     return Arguments { argumentList, { Id::textOption }, { Id::contextOption }, {} };
 }

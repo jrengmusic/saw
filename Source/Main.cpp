@@ -1,54 +1,54 @@
 /** @file Main.cpp
  *  @brief The program entry point. `--mcp` starts the tool server, `page --follow` starts PageFollow, and any other argument list runs one command line.
  */
-#include <JuceHeader.h>
+#include <jam.h>
 #include "Arguments.h"
 #include "CommandLine.h"
 #include "Stdio.h"
 #include "PageFollow.h"
 #include "ToolServer.h"
 #include "generated/Generated.h"
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
 #include <windows.h>
 #include <shellapi.h>
 #endif
 
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
 static jam::Strings getCommandLineArguments()
 {
     jam::Strings arguments;
     int argumentCount { 0 };
     const std::unique_ptr<LPWSTR, decltype (&LocalFree)> wideArguments { CommandLineToArgvW (GetCommandLineW(), &argumentCount), &LocalFree };
-    assert (wideArguments != nullptr);
+    EXPECT (wideArguments != nullptr);
 
     for (int index { 1 }; index < argumentCount; ++index)
-        arguments.add (jam::String { juce::String (wideArguments.get()[index]) });
+        arguments.add (jam::Codec::Utf16::fromWideString (wideArguments.get()[index]));
 
     return arguments;
 }
 #endif
 
-static bool isMcp (juce::Span<const std::string_view> arguments)
+static bool isMcp (jam::Span<const std::string_view> arguments)
 {
     return static_cast<int> (arguments.size()) == Arguments::firstOptionIndex and Arguments::matchesOption (arguments[0], Id::mcpOption);
 }
 
-static juce::JUCEApplicationBase* createToolServer()
+static std::unique_ptr<jam::ApplicationBase> createToolServer()
 {
-    return new ToolServer();
+    return std::make_unique<ToolServer>();
 }
 
 static int runToolServer (const char* programPath)
 {
     const char* toolArguments[] { programPath };
 
-    juce::JUCEApplicationBase::createInstance = &createToolServer;
-    return juce::JUCEApplicationBase::main (static_cast<int> (std::size (toolArguments)), toolArguments);
+    jam::ApplicationBase::createInstance = &createToolServer;
+    return jam::ApplicationBase::main (static_cast<int> (std::size (toolArguments)), toolArguments);
 }
 
-static juce::JUCEApplicationBase* createPageFollow()
+static std::unique_ptr<jam::ApplicationBase> createPageFollow()
 {
-    return new PageFollow();
+    return std::make_unique<PageFollow>();
 }
 
 static int runPageFollow (int argc, char* argv[])
@@ -59,15 +59,15 @@ static int runPageFollow (int argc, char* argv[])
     for (int index { 0 }; index < argc; ++index)
         programArguments.add (argv[index]);
 
-    juce::JUCEApplicationBase::createInstance = &createPageFollow;
-    return juce::JUCEApplicationBase::main (argc, programArguments.data());
+    jam::ApplicationBase::createInstance = &createPageFollow;
+    return jam::ApplicationBase::main (argc, programArguments.data());
 }
 
 int main (int argc, char* argv[])
 {
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     SetConsoleOutputCP (CP_UTF8);
-    juce::ignoreUnused (argc);
+    jam::ignoreUnused (argc);
 
     const auto ownedArguments (getCommandLineArguments());
     jam::Array<std::string_view> arguments;
@@ -83,7 +83,7 @@ int main (int argc, char* argv[])
         arguments.add (std::string_view { argv[index] });
 #endif
 
-    const juce::Span<const std::string_view> argumentSpan { arguments.data(), static_cast<size_t> (arguments.size()) };
+    const jam::Span<const std::string_view> argumentSpan { arguments.data(), static_cast<size_t> (arguments.size()) };
 
     if (isMcp (argumentSpan))
         return runToolServer (argv[0]);

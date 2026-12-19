@@ -12,22 +12,22 @@
 #include "TextDocument.h"
 #include "generated/Generated.h"
 
-using WriteFunction = int (*) (std::string_view, const jam::Document::Tokens&, const juce::StringPairArray&,
-                               std::string_view, std::string_view, int, bool, juce::Span<const juce::Range<int>>,
-                               juce::Span<const int>, juce::Span<const int>, juce::Span<const juce::Range<int>>,
-                               juce::OutputStream&);
+using WriteFunction = int (*) (std::string_view, const jam::Document::Tokens&, const jam::HashMap<jam::Identifier, jam::PropertyValue>&,
+                               std::string_view, std::string_view, int, bool, jam::Span<const jam::Range<int>>,
+                               jam::Span<const int>, jam::Span<const int>, jam::Span<const jam::Range<int>>,
+                               jam::OutputStream&);
 
-using RunFunction = int (*) (std::string_view, const jam::Document::Tokens&, const juce::StringPairArray&,
-                             std::string_view, std::string_view, int, bool, juce::Span<const juce::Range<int>>,
-                             juce::Span<const int>, juce::Span<const int>, juce::Span<const juce::Range<int>>, bool);
+using RunFunction = int (*) (std::string_view, const jam::Document::Tokens&, const jam::HashMap<jam::Identifier, jam::PropertyValue>&,
+                             std::string_view, std::string_view, int, bool, jam::Span<const jam::Range<int>>,
+                             jam::Span<const int>, jam::Span<const int>, jam::Span<const jam::Range<int>>, bool);
 
 static constexpr char colonChar { ':' };
 static constexpr int firstLine { 1 };
 static constexpr int firstIndex { 0 };
 
-static size_t getObjectIdLength (const juce::File& commonDirectory)
+static size_t getObjectIdLength (const jam::File& commonDirectory)
 {
-    const auto objectFormat { IgnoreRules::getConfigEntry (commonDirectory.getChildFile (Id::config.toString().toJuceString()),
+    const auto objectFormat { IgnoreRules::getConfigEntry (commonDirectory.getChildFile (Id::config.toString()),
                                                            Id::objectFormatSection,
                                                            Id::objectFormatKey) };
 
@@ -40,13 +40,13 @@ static size_t getObjectIdLength (const juce::File& commonDirectory)
 static jam::Array<int> getMarks (const Input::Source& blobSource, const TextDocument& document)
 {
     auto [status, blobInput] { Input::create (blobSource, Input::allLines) };
-    jassert (status.wasOk());
+    EXPECT (status.wasOk());
     const auto blobDocument { TextDocument::fromInput (std::move (blobInput), {}) };
     const LineDiff diff { *blobDocument, document };
     return diff.getLineChanges (document.getNumLines());
 }
 
-static jam::Array<int> getLineChanges (const juce::File& file, const TextDocument& document)
+static jam::Array<int> getLineChanges (const jam::File& file, const TextDocument& document)
 {
     const auto workTree { IgnoreRules::getTopLevelDirectory (file.getParentDirectory()) };
     const auto gitDirectory { jam::GitDocument::getGitDirectory (workTree) };
@@ -71,7 +71,7 @@ static jam::Array<int> getLineChanges (const juce::File& file, const TextDocumen
     return {};
 }
 
-static jam::Array<int> getDocumentChanges (const juce::File& file, const TextDocument& document)
+static jam::Array<int> getDocumentChanges (const jam::File& file, const TextDocument& document)
 {
     if (file.existsAsFile())
         return getLineChanges (file, document);
@@ -79,9 +79,9 @@ static jam::Array<int> getDocumentChanges (const juce::File& file, const TextDoc
     return {};
 }
 
-static jam::Array<juce::Result> getFailureList (const juce::Result& failure)
+static jam::Array<jam::Result> getFailureList (const jam::Result& failure)
 {
-    jam::Array<juce::Result> failures;
+    jam::Array<jam::Result> failures;
     failures.add (failure);
     return failures;
 }
@@ -101,25 +101,25 @@ static Stdio::Documents getDocumentList (std::unique_ptr<TextDocument> document)
     return documents;
 }
 
-static juce::Span<const std::string_view> getRawPaths (juce::Span<const std::string_view> positionals, const Input::Source& input)
+static jam::Span<const std::string_view> getRawPaths (jam::Span<const std::string_view> positionals, const Input::Source& input)
 {
     static constexpr std::array stdinPaths { Id::stdinArgument };
 
     if (positionals.empty() and Input::hasData (input))
-        return juce::Span<const std::string_view> { stdinPaths };
+        return jam::Span<const std::string_view> { stdinPaths };
 
     if (positionals.empty())
-        return juce::Span<const std::string_view> { Paths::defaultPaths };
+        return jam::Span<const std::string_view> { Paths::defaultPaths };
 
     return positionals;
 }
 
-static juce::Result getDirectoryFailure (std::string_view path)
+static jam::Result getDirectoryFailure (std::string_view path)
 {
     return Stdio::fail (text::Diagnostics::failPathQuote, path, text::Diagnostics::failIsDirectory);
 }
 
-static std::pair<juce::Result, std::unique_ptr<Input>> getFileInput (std::string_view path)
+static std::pair<jam::Result, std::unique_ptr<Input>> getFileInput (std::string_view path)
 {
     const auto file { Paths::getLinkedTarget (path) };
 
@@ -129,12 +129,12 @@ static std::pair<juce::Result, std::unique_ptr<Input>> getFileInput (std::string
     auto fileInput { Input::fromFile (file, Input::maxBufferedReadSize) };
 
     if (fileInput != nullptr)
-        return { juce::Result::ok(), std::move (fileInput) };
+        return { jam::Result::ok(), std::move (fileInput) };
 
     return { TextDocument::getReadFailure (file, path), nullptr };
 }
 
-static std::pair<juce::Result, std::unique_ptr<Input>> getPathInput (std::string_view path, const Input::Source& input)
+static std::pair<jam::Result, std::unique_ptr<Input>> getPathInput (std::string_view path, const Input::Source& input)
 {
     if (path.compare (Id::stdinArgument) == 0)
         return Input::create (input, Input::allLines);
@@ -147,9 +147,9 @@ static bool isBinaryPage (std::string_view bytes, bool isBinaryText)
     return Stdio::isTerminalOutput() and TextDocument::isBinary (bytes) and not isBinaryText;
 }
 
-static juce::File getTokensLibraryFile()
+static jam::File getTokensLibraryFile()
 {
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     return Paths::getCarriedFile (files::tokensLibraryName, files::tokensLibraryWindows);
 #else
     return Paths::getCarriedFile (files::tokensLibraryName, files::tokensLibrary);
@@ -157,12 +157,12 @@ static juce::File getTokensLibraryFile()
 }
 
 template <typename FunctionType>
-static FunctionType getEntryFunction (juce::DynamicLibrary& library, std::string_view entryName)
+static FunctionType getEntryFunction (jam::DynamicLibrary& library, std::string_view entryName)
 {
-    return reinterpret_cast<FunctionType> (library.getFunction (jam::String { entryName }.toJuceString()));
+    return reinterpret_cast<FunctionType> (library.getFunction (entryName));
 }
 
-static bool isPageLibraryReady (juce::DynamicLibrary& pageLibrary)
+static bool isPageLibraryReady (jam::DynamicLibrary& pageLibrary)
 {
     return getEntryFunction<WriteFunction> (pageLibrary, Id::writeEntryName) != nullptr
            and getEntryFunction<RunFunction> (pageLibrary, Id::runEntryName) != nullptr;
@@ -176,7 +176,7 @@ static bool hasComponent (const PageOptions& options, PageOptions::Component::va
 static bool isColourOn (const PageOptions& options)
 {
     const bool isAutomatic { options.colourMode == PageOptions::Choice::automatic };
-    const bool hasNoColour { juce::SystemStats::getEnvironmentVariable (jam::String { Id::noColourVariable }.toJuceString(), {}).isNotEmpty() };
+    const bool hasNoColour { jam::SystemStats::getEnvironmentVariable (Id::noColourVariable, {}).isNotEmpty() };
     return options.colourMode == PageOptions::Choice::always or (isAutomatic and Stdio::isTerminalOutput() and not hasNoColour);
 }
 
@@ -193,7 +193,7 @@ static bool isRenderedPage (const Input::Source& input, const PageOptions& optio
     return isCommandLine and (isShowingDecorations or isColourOn (options) or options.pagingMode == PageOptions::Choice::always);
 }
 
-static std::string_view getWithoutIgnoredSuffix (std::string_view name, juce::Span<const std::string_view> ignoredSuffixes)
+static std::string_view getWithoutIgnoredSuffix (std::string_view name, jam::Span<const std::string_view> ignoredSuffixes)
 {
     for (const auto suffix : ignoredSuffixes)
     {
@@ -235,7 +235,7 @@ static bool hasTextTransform (const PageOptions& options)
 
 static jam::String getTransformedText (std::string_view text, const PageOptions& options)
 {
-    jassert (hasTextTransform (options));
+    EXPECT (hasTextTransform (options));
     jam::String visible { options.isShowingAll ? NonPrintable::getVisible (text, options.notation) : jam::String {} };
     const std::string_view visibleText { options.isShowingAll ? std::string_view { visible } : text };
     jam::String stripped { options.isStrippingAnsi ? NonPrintable::getWithoutSequences (visibleText) : jam::String {} };
@@ -297,7 +297,7 @@ static jam::String getRenderedText (std::string_view bytes, const PageOptions& o
     return decoded;
 }
 
-static jam::String getSelectedText (std::string_view bytes, const jam::Array<juce::Range<int>>& lineRanges, const PageOptions& options)
+static jam::String getSelectedText (std::string_view bytes, const jam::Array<jam::Range<int>>& lineRanges, const PageOptions& options)
 {
     jam::String text { PageRanges::getJoinedBytes (bytes, lineRanges) };
 
@@ -310,9 +310,9 @@ static jam::String getSelectedText (std::string_view bytes, const jam::Array<juc
     return text;
 }
 
-static std::string_view getSingleRangeBytes (std::string_view bytes, const jam::Array<juce::Range<int>>& lineRanges)
+static std::string_view getSingleRangeBytes (std::string_view bytes, const jam::Array<jam::Range<int>>& lineRanges)
 {
-    jassert (lineRanges.size() <= 1);
+    EXPECT (lineRanges.size() <= 1);
 
     if (lineRanges.isEmpty())
         return {};
@@ -321,7 +321,7 @@ static std::string_view getSingleRangeBytes (std::string_view bytes, const jam::
 }
 
 static std::unique_ptr<TextDocument> getSelectedDocument (std::unique_ptr<Input> pageInput,
-                                                          const jam::Array<juce::Range<int>>& lineRanges, const PageOptions& options)
+                                                          const jam::Array<jam::Range<int>>& lineRanges, const PageOptions& options)
 {
     const auto bytes { pageInput->getBytes() };
 
@@ -368,12 +368,12 @@ static size_t getLastColon (std::string_view text)
     return lastColon;
 }
 
-static juce::File getDetectionFile (std::string_view detectionName)
+static jam::File getDetectionFile (std::string_view detectionName)
 {
-    return juce::File::getCurrentWorkingDirectory().getChildFile (jam::String { detectionName }.toJuceString());
+    return jam::File::getCurrentWorkingDirectory().getChildFile (detectionName);
 }
 
-static std::string_view getMappedName (std::string_view detectionName, juce::Span<const std::string_view> syntaxMappings)
+static std::string_view getMappedName (std::string_view detectionName, jam::Span<const std::string_view> syntaxMappings)
 {
     const auto baseName { getDetectionFile (detectionName).getFileName() };
 
@@ -396,7 +396,7 @@ static std::string_view getLanguageName (std::string_view detectionName, const P
     return options.languageName;
 }
 
-static std::shared_ptr<const jam::LanguageLibrary> getFallbackLanguage (const juce::File& tokensFile, const PageOptions& options)
+static std::shared_ptr<const jam::LanguageLibrary> getFallbackLanguage (const jam::File& tokensFile, const PageOptions& options)
 {
     if (options.fallbackLanguageName.empty())
         return jam::LanguageLibrary::getLanguageLibrary (tokensFile, Id::plainTextTitle, {});
@@ -480,18 +480,18 @@ static jam::String getSqueezedText (std::string_view text, const jam::Array<int>
     return {};
 }
 
-static std::pair<juce::Result, jam::Array<juce::Range<int>>> getLineRanges (const PageOptions& options, const jam::Array<int>& shownChanges, int lineCount)
+static std::pair<jam::Result, jam::Array<jam::Range<int>>> getLineRanges (const PageOptions& options, const jam::Array<int>& shownChanges, int lineCount)
 {
     if (options.isDiff)
-        return { juce::Result::ok(), PageRanges::getChangedRanges (shownChanges, options.diffContext, lineCount) };
+        return { jam::Result::ok(), PageRanges::getChangedRanges (shownChanges, options.diffContext, lineCount) };
 
     return PageRanges::getRanges (options.lineRangeTexts, lineCount);
 }
 
-static std::pair<juce::Result, jam::Array<juce::Range<int>>> getHighlightRanges (juce::Span<const std::string_view> highlightTexts, int lineCount)
+static std::pair<jam::Result, jam::Array<jam::Range<int>>> getHighlightRanges (jam::Span<const std::string_view> highlightTexts, int lineCount)
 {
     if (highlightTexts.empty())
-        return { juce::Result::ok(), jam::Array<juce::Range<int>> {} };
+        return { jam::Result::ok(), jam::Array<jam::Range<int>> {} };
 
     return PageRanges::getRanges (highlightTexts, lineCount);
 }
@@ -507,10 +507,10 @@ static std::string_view getShownName (std::string_view displayPath, std::string_
     return fileName;
 }
 
-static juce::StringPairArray getProperties (std::string_view displayPath, size_t byteCount, bool isStandardInput, bool isEmpty,
-                                            const PageOptions& options)
+static jam::HashMap<jam::Identifier, jam::PropertyValue> getProperties (std::string_view displayPath, size_t byteCount, bool isStandardInput, bool isEmpty,
+                                                                      const PageOptions& options)
 {
-    juce::StringPairArray properties;
+    jam::HashMap<jam::Identifier, jam::PropertyValue> properties;
 
     if (hasComponent (options, PageOptions::Component::headerFileName))
     {
@@ -520,19 +520,19 @@ static juce::StringPairArray getProperties (std::string_view displayPath, size_t
         if (isEmpty)
             jam::String::appendBytes (name, text::Formats::emptyMark);
 
-        properties.set (jam::String { text::Formats::fileLabel }.toJuceString(), name.toJuceString());
+        properties.try_emplace (jam::Identifier { text::Formats::fileLabel }, jam::PropertyValue { std::move (name) });
     }
 
     if (hasComponent (options, PageOptions::Component::headerFileSize) and not isStandardInput)
-        properties.set (jam::String { text::Formats::sizeLabel }.toJuceString(), juce::File::descriptionOfSizeInBytes (static_cast<juce::int64> (byteCount)));
+        properties.try_emplace (jam::Identifier { text::Formats::sizeLabel }, jam::PropertyValue { jam::File::descriptionOfSizeInBytes (static_cast<int64_t> (byteCount)) });
 
     return properties;
 }
 
-static Stdio::Output getPageOutput (std::string_view text, const jam::Document::Tokens& tokens, const juce::StringPairArray& properties,
-                                    std::string_view themeSheet, std::string_view gridSheet, const jam::Array<juce::Range<int>>& lineRanges,
-                                    const jam::Array<juce::Range<int>>& highlightRanges, const jam::Array<int>& numbers,
-                                    juce::Span<const int> changes, const PageOptions& options, juce::DynamicLibrary& pageLibrary)
+static Stdio::Output getPageOutput (std::string_view text, const jam::Document::Tokens& tokens, const jam::HashMap<jam::Identifier, jam::PropertyValue>& properties,
+                                    std::string_view themeSheet, std::string_view gridSheet, const jam::Array<jam::Range<int>>& lineRanges,
+                                    const jam::Array<jam::Range<int>>& highlightRanges, const jam::Array<int>& numbers,
+                                    jam::Span<const int> changes, const PageOptions& options, jam::DynamicLibrary& pageLibrary)
 {
     static constexpr int pagerShown { 1 };
     const auto writeFunction { getEntryFunction<WriteFunction> (pageLibrary, Id::writeEntryName) };
@@ -541,15 +541,15 @@ static Stdio::Output getPageOutput (std::string_view text, const jam::Document::
                         (auto function, auto&&... extra)
     {
         return function (text, tokens, properties, themeSheet, gridSheet, options.columns, options.isWrapping,
-                         juce::Span<const juce::Range<int>> { lineRanges }, juce::Span<const int> { numbers },
-                         changes, juce::Span<const juce::Range<int>> { highlightRanges }, extra...);
+                         jam::Span<const jam::Range<int>> { lineRanges }, jam::Span<const int> { numbers },
+                         changes, jam::Span<const jam::Range<int>> { highlightRanges }, extra...);
     } };
 
     if (isPagingOn (options) and invoke (runFunction, options.pagingMode == PageOptions::Choice::always) == pagerShown)
         return Stdio::getOutput (Stdio::exitSuccess);
 
-    juce::MemoryBlock page;
-    juce::MemoryOutputStream output { page, false };
+    jam::MemoryBlock page;
+    jam::MemoryOutputStream output { page, false };
     invoke (writeFunction, output);
     output.flush();
 
@@ -560,13 +560,13 @@ static Stdio::Output getPageOutput (std::string_view text, const jam::Document::
         return Stdio::getOutput (Stdio::exitSuccess, std::move (pageDocuments));
     }
 
-    return Stdio::getOutput (Stdio::exitSuccess, Stdio::getDocuments (NonPrintable::getWithoutSequences (jam::Strings::getView (page))));
+    return Stdio::getOutput (Stdio::exitSuccess, Stdio::getDocuments (NonPrintable::getWithoutSequences (page.getView())));
 }
 
 static Stdio::Output getLayoutOutput (std::string_view text, const jam::Document::Tokens& tokens, const TextDocument& document,
-                                      const juce::File& file, std::string_view displayPath, const jam::Array<int>& originalNumbers,
+                                      const jam::File& file, std::string_view displayPath, const jam::Array<int>& originalNumbers,
                                       const PageOptions& options, std::string_view themeSheet,
-                                      juce::DynamicLibrary& pageLibrary)
+                                      jam::DynamicLibrary& pageLibrary)
 {
     const int lineCount { PageRanges::getLineCount (text) };
     const bool isChangesShown { hasComponent (options, PageOptions::Component::changes) };
@@ -587,16 +587,16 @@ static Stdio::Output getLayoutOutput (std::string_view text, const jam::Document
 
     const bool isNumbersShown { hasComponent (options, PageOptions::Component::numbers) };
     const jam::Array<int> numbers (isNumbersShown ? PageRanges::getShownNumbers (text, originalNumbers, options.isNumberingNonblank) : jam::Array<int> {});
-    const juce::Span<const int> changes { isChangesShown ? juce::Span<const int> { shownChanges } : juce::Span<const int> {} };
+    const jam::Span<const int> changes { isChangesShown ? jam::Span<const int> { shownChanges } : jam::Span<const int> {} };
     const bool isStandardInput { file.getFullPathName().isEmpty() };
     const auto properties (getProperties (displayPath, document.getBytes().size(), isStandardInput, text.empty(), options));
 
     return getPageOutput (text, tokens, properties, themeSheet, hasComponent (options, PageOptions::Component::grid) ? std::string_view {} : Id::noGridStyleSheet, lineRanges, highlightRanges, numbers, changes, options, pageLibrary);
 }
 
-static Stdio::Output getRenderedOutput (std::unique_ptr<TextDocument> document, const juce::File& file, std::string_view displayPath,
+static Stdio::Output getRenderedOutput (std::unique_ptr<TextDocument> document, const jam::File& file, std::string_view displayPath,
                                         const PageOptions& options, std::string_view themeSheet,
-                                        juce::DynamicLibrary& pageLibrary)
+                                        jam::DynamicLibrary& pageLibrary)
 {
     const auto documentBytes { document->getBytes() };
     const bool isTransformed { isRenderedTransformOn (documentBytes, options) };
@@ -614,13 +614,14 @@ static Stdio::Output getRenderedOutput (std::unique_ptr<TextDocument> document, 
     {
         source = languageDocument->getSource();
         tokens = languageDocument->getRoot()->get<jam::Document::Tokens> (Id::tokens);
+        EXPECT (tokens != nullptr);
     }
 
     return getLayoutOutput (source, *tokens, *document, file, displayPath, originalNumbers, options, themeSheet, pageLibrary);
 }
 
 static Stdio::Output getPathOutput (std::string_view path, const Input::Source& input, const PageOptions& options,
-                                    std::string_view themeSheet, juce::DynamicLibrary& pageLibrary)
+                                    std::string_view themeSheet, jam::DynamicLibrary& pageLibrary)
 {
     auto [inputStatus, pageInput] { getPathInput (path, input) };
 
@@ -632,7 +633,7 @@ static Stdio::Output getPathOutput (std::string_view path, const Input::Source& 
 
     const auto displayPath { getDisplayPath (path) };
     const bool isStandardInput { path.compare (Id::stdinArgument) == 0 };
-    const juce::File file { isStandardInput ? juce::File {} : Paths::getLinkedTarget (path) };
+    const jam::File file { isStandardInput ? jam::File {} : Paths::getLinkedTarget (path) };
 
     if (isRenderedPage (input, options) and isPageLibraryReady (pageLibrary))
         return getRenderedOutput (TextDocument::fromInput (std::move (pageInput), displayPath), file, displayPath, options, themeSheet, pageLibrary);
@@ -644,7 +645,7 @@ static Stdio::Output getCombinedOutput (jam::Array<Stdio::Output> outputs)
 {
     Stdio::Documents documents;
     Stdio::Documents errorDocuments;
-    jam::Array<juce::Result> failures;
+    jam::Array<jam::Result> failures;
     int exitCode { Stdio::exitSuccess };
 
     for (auto& [outputExitCode, outputDocuments, outputFailures, outputErrorDocuments] : outputs)
@@ -665,7 +666,7 @@ static Stdio::Output getPagesOutput (const Arguments& arguments, const PageOptio
 {
     const auto rawPaths { getRawPaths (arguments.getPositionals (0), input) };
     const bool isRendering { isRenderedPage (input, options) };
-    juce::DynamicLibrary pageLibrary;
+    jam::DynamicLibrary pageLibrary;
 
     if (isRendering)
         pageLibrary.open (PageConfiguration::getPageLibraryFile().getFullPathName());
@@ -685,7 +686,7 @@ static Stdio::Output getPagesOutput (const Arguments& arguments, const PageOptio
     return getCombinedOutput (std::move (outputs));
 }
 
-static jam::String getPathLineText (const juce::File& file)
+static jam::String getPathLineText (const jam::File& file)
 {
     jam::String text;
     jam::String::appendBytes (text, jam::Strings::getView (file.getFullPathName()));
@@ -743,7 +744,7 @@ static std::optional<Stdio::Output> getOneShotOutput (const Arguments& arguments
     return std::nullopt;
 }
 
-Arguments Page::getArguments (juce::Span<const std::string_view> argumentList)
+Arguments Page::getArguments (jam::Span<const std::string_view> argumentList)
 {
     return PageOptions::getArguments (argumentList);
 }

@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Arguments.h"
 #include "LineDiff.h"
 #include "Pattern.h"
@@ -17,7 +16,7 @@ public:
      *
      *  @return The parsed arguments. Their status holds any parse failure.
      */
-    static Arguments getArguments (juce::Span<const std::string_view> argumentList);
+    static Arguments getArguments (jam::Span<const std::string_view> argumentList);
 
     /** @brief Runs replace on parsed arguments.
      *
@@ -33,7 +32,7 @@ public:
 
 private:
     /** @brief The target file, its document, its diff, and its number of replacements. */
-    using Replacement = std::tuple<juce::File, std::unique_ptr<TextDocument>, LineDiff, int>;
+    using Replacement = std::tuple<jam::File, std::unique_ptr<TextDocument>, LineDiff, int>;
 
     /** @brief Binds the pattern, the replacement source, and the line range of one replace command.
      *
@@ -45,7 +44,7 @@ private:
      *  @param newReplacementTokens   The tokens of the replacement text, used when the pattern is a regex.
      *  @param newLineRange           One-based half-open range of lines that the command covers.
      */
-    Replace (const Arguments& arguments, std::unique_ptr<Pattern> newPattern, std::unique_ptr<TextDocument> newReplacementDocument, std::unique_ptr<Input> newReplacementInput, std::string_view newReplacementText, jam::Array<std::pair<int, juce::Range<int>>> newReplacementTokens, juce::Range<int> newLineRange);
+    Replace (const Arguments& arguments, std::unique_ptr<Pattern> newPattern, std::unique_ptr<TextDocument> newReplacementDocument, std::unique_ptr<Input> newReplacementInput, std::string_view newReplacementText, jam::Array<std::pair<int, jam::Range<int>>> newReplacementTokens, jam::Range<int> newLineRange);
 
     /** @brief Diffs standard input as one document, with no target file.
      *
@@ -68,7 +67,7 @@ private:
      *
      *  @return The exit code, the output documents, and the failures.
      */
-    Stdio::Output runFiles (const Arguments& arguments, juce::Span<const std::string_view> rawPaths, const Input::Source& source) const;
+    Stdio::Output runFiles (const Arguments& arguments, jam::Span<const std::string_view> rawPaths, const Input::Source& source) const;
 
     /** @brief Reads one file, and builds its diff only when the pattern has a candidate in the file.
      *
@@ -81,7 +80,7 @@ private:
      *
      *  @return The result, and the replacement when the file has one.
      */
-    std::pair<juce::Result, std::optional<Replacement>> getReplacedFile (juce::File targetFile, std::string_view displayPath, bool isExplicit, const Input::Source& source) const;
+    std::pair<jam::Result, std::optional<Replacement>> getReplacedFile (jam::File targetFile, std::string_view displayPath, bool isExplicit, const Input::Source& source) const;
 
     /** @brief Builds one change for each line that has a match, within the line range.
      *
@@ -94,7 +93,7 @@ private:
      *
      *  @return The result, the diff, and the number of replacements.
      */
-    std::tuple<juce::Result, LineDiff, int> getDocumentDiff (const TextDocument& document, size_t firstCandidate, jam::RegExpAutomaton& automaton) const;
+    std::tuple<jam::Result, LineDiff, int> getDocumentDiff (const TextDocument& document, size_t firstCandidate, jam::RegExpAutomaton& automaton) const;
 
     /** @brief Writes a line with each match replaced, and reports the number of replacements.
      *
@@ -106,7 +105,7 @@ private:
      *
      *  @return The result, and the number of matches that were replaced.
      */
-    std::pair<juce::Result, int> appendReplacedLine (jam::String& output, std::string_view line) const;
+    std::pair<jam::Result, int> appendReplacedLine (jam::String& output, std::string_view line) const;
 
     /** @brief Appends the replacement of one match: the replacement text, or the replacement tokens with the captured groups.
      *
@@ -128,10 +127,10 @@ private:
     std::string_view replacementText;
 
     /** @brief Tokens of the replacement text: a group index with its byte range, or noCapture with the literal bytes. */
-    jam::Array<std::pair<int, juce::Range<int>>> replacementTokens;
+    jam::Array<std::pair<int, jam::Range<int>>> replacementTokens;
 
     /** @brief One-based half-open range of lines that the replacement covers. */
-    juce::Range<int> lineRange;
+    jam::Range<int> lineRange;
 
     /** @brief True when the pattern is a regular expression, so that the replacement tokens expand the captures. */
     bool isRegex { false };

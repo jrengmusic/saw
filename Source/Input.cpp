@@ -2,10 +2,10 @@
 #include "StandardStream.h"
 #include "Stdio.h"
 #include "generated/Generated.h"
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
 #include <windows.h>
 #endif
-#if ! JUCE_WINDOWS
+#if ! JAM_WINDOWS
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -17,14 +17,18 @@ static bool isNullDevice (const std::filesystem::path& path)
     return std::filesystem::equivalent (path, std::filesystem::u8path (Id::nullDevice), deviceError);
 }
 
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
 struct Input::Native
 {
 };
 #else
 struct Input::Native
 {
+#if defined (MAP_RESILIENT_MEDIA)
     static constexpr int mappingFlags { MAP_PRIVATE | MAP_RESILIENT_MEDIA };
+#else
+    static constexpr int mappingFlags { MAP_PRIVATE };
+#endif
 
     explicit Native (size_t newSize)
         : address (::mmap (nullptr, newSize, PROT_READ, mappingFlags, STDIN_FILENO, 0)),
@@ -41,11 +45,47 @@ struct Input::Native
     void* address { MAP_FAILED };
     size_t size { 0 };
 
-    JUCE_DECLARE_NON_COPYABLE (Native)
+    JAM_DECLARE_NON_COPYABLE (Native)
 };
 #endif
 
-std::unique_ptr<Input> Input::fromFile (const juce::File& file, size_t maxReadSize)
+static constexpr size_t maximumChunkSize { static_cast<size_t> (std::numeric_limits<int>::max()) };
+
+static bool readChunkedInput (jam::FileInputStream& stream, jam::MemoryBlock& buffer, size_t size)
+{
+    buffer.setSize (size, false);
+    auto* destination { static_cast<char*> (buffer.getData()) };
+    size_t totalRead { 0 };
+
+    while (totalRead < size)
+    {
+        const int chunkSize { static_cast<int> (std::min (size - totalRead, maximumChunkSize)) };
+        const int numRead { stream.read (destination + totalRead, chunkSize) };
+
+        if (numRead <= 0)
+            return false;
+
+        totalRead += static_cast<size_t> (numRead);
+    }
+
+    return true;
+}
+
+template <typename Function>
+static bool readFifoInput (const jam::File& file, const Function& readAll)
+{
+    jam::FileInputStream stream { file };
+
+    if (not stream.openedOk())
+        return false;
+
+    return readAll ([&stream] (char* destination, size_t maximumSize)
+                    {
+                        return stream.read (destination, static_cast<int> (std::min (maximumSize, maximumChunkSize)));
+                    });
+}
+
+std::unique_ptr<Input> Input::fromFile (const jam::File& file, size_t maxReadSize)
 {
     const auto path { std::filesystem::u8path (jam::Strings::getView (file.getFullPathName())) };
     std::error_code sizeError;
@@ -58,27 +98,17 @@ std::unique_ptr<Input> Input::fromFile (const juce::File& file, size_t maxReadSi
             return input;
 
         std::error_code fifoError;
+        const bool isFifo { maxReadSize != allBytes and std::filesystem::is_fifo (path, fifoError) };
 
-        if (maxReadSize != allBytes and std::filesystem::is_fifo (path, fifoError))
-        {
-            juce::FileInputStream stream { file };
-
-            if (stream.failedToOpen())
-                return nullptr;
-
-            if (input->setReadBytes ([&stream] (char* destination, size_t maximumSize)
-                                     {
-                                         return stream.InputStream::read (destination, maximumSize);
-                                     }, allLines))
-                return input;
-        }
+        if (isFifo and readFifoInput (file, [&input] (const auto& readFn) { return input->setReadBytes (readFn, allLines); }))
+            return input;
 
         return nullptr;
     }
 
     if (size > maxReadSize)
     {
-        input->mappedFile = std::make_unique<juce::MemoryMappedFile> (file, juce::MemoryMappedFile::readOnly);
+        input->mappedFile = std::make_unique<jam::MemoryMappedFile> (file, jam::MemoryMappedFile::AccessMode::readOnly);
 
         if (input->mappedFile->getData() != nullptr)
         {
@@ -87,17 +117,12 @@ std::unique_ptr<Input> Input::fromFile (const juce::File& file, size_t maxReadSi
         }
     }
 
-    juce::FileInputStream stream { file };
+    jam::FileInputStream stream { file };
 
-    if (stream.failedToOpen())
+    if (not stream.openedOk() or not readChunkedInput (stream, input->buffer, size))
         return nullptr;
 
-    input->buffer.malloc (size);
-
-    if (static_cast<size_t> (stream.InputStream::read (input->buffer.getData(), size)) != size)
-        return nullptr;
-
-    input->bytes = { input->buffer.getData(), size };
+    input->bytes = { static_cast<const char*> (input->buffer.getData()), size };
     return input;
 }
 
@@ -105,28 +130,28 @@ Input::Input (Access) {}
 
 Input::~Input() = default;
 
-std::pair<juce::Result, std::unique_ptr<Input>> Input::create (const Source& source, int numLines)
+std::pair<jam::Result, std::unique_ptr<Input>> Input::create (const Source& source, int numLines)
 {
     auto input { std::make_unique<Input> (Access {}) };
 
     if (std::holds_alternative<std::string_view> (source))
     {
         input->bytes = std::get<std::string_view> (source);
-        return { juce::Result::ok(), std::move (input) };
+        return { jam::Result::ok(), std::move (input) };
     }
 
     if (not Stdio::isTerminalInput (source) and not hasData (source))
-        return { juce::Result::ok(), std::move (input) };
+        return { jam::Result::ok(), std::move (input) };
 
     if (input->setMappedBytes() or input->setReadBytes (StandardStream::read, numLines))
-        return { juce::Result::ok(), std::move (input) };
+        return { jam::Result::ok(), std::move (input) };
 
-    return { juce::Result::fail (text::Diagnostics::failStandardInput), nullptr };
+    return { jam::Result::fail (text::Diagnostics::failStandardInput), nullptr };
 }
 
 bool Input::isStream (const Source& source)
 {
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     return std::holds_alternative<StandardInput> (source);
 #else
     struct stat status {};
@@ -142,7 +167,7 @@ bool Input::hasData (const Source& source)
     if (std::holds_alternative<NullDevice> (source))
         return false;
 
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     const auto fileType { GetFileType (GetStdHandle (STD_INPUT_HANDLE)) };
     return fileType == FILE_TYPE_DISK or fileType == FILE_TYPE_PIPE;
 #else
@@ -158,7 +183,7 @@ std::string_view Input::getBytes() const noexcept
 
 bool Input::setMappedBytes()
 {
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     return false;
 #else
     struct stat status {};
@@ -183,39 +208,40 @@ bool Input::setMappedBytes()
 #endif
 }
 
-bool Input::setReadBytes (const std::function<juce::int64 (char*, size_t)>& read, int numLines)
+bool Input::setReadBytes (const std::function<int64_t (char*, size_t)>& read, int numLines)
 {
     static constexpr size_t initialCapacity { 64 * 1024 };
     size_t capacity { initialCapacity };
     size_t size { 0 };
     int lineCount { 0 };
-    buffer.malloc (capacity);
+    buffer.setSize (capacity, false);
 
     while (true)
     {
         if (size == capacity)
         {
             capacity *= 2;
-            buffer.realloc (capacity);
+            buffer.setSize (capacity, false);
         }
 
-        const auto numRead { read (buffer.getData() + size, capacity - size) };
+        auto* data { static_cast<char*> (buffer.getData()) };
+        const auto numRead { read (data + size, capacity - size) };
 
         if (numRead == 0)
         {
-            bytes = std::string_view { buffer.getData(), size };
+            bytes = std::string_view { data, size };
             return true;
         }
 
         if (numRead < 0)
             return false;
 
-        lineCount += static_cast<int> (jam::simd::countByte (buffer.getData() + size, static_cast<size_t> (numRead), static_cast<char> (Chars::newline)));
+        lineCount += static_cast<int> (jam::simd::countByte (data + size, static_cast<size_t> (numRead), static_cast<char> (Chars::newline)));
         size += static_cast<size_t> (numRead);
 
         if (lineCount >= numLines)
         {
-            bytes = std::string_view { buffer.getData(), size };
+            bytes = std::string_view { data, size };
             return true;
         }
     }

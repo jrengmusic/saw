@@ -3,17 +3,17 @@
 
 enum class SortKey { name, mtime, size };
 
-static constexpr juce::int64 millisecondsPerSecond { 1000 };
-static constexpr juce::int64 secondsPerSecond { 1 };
-static constexpr juce::int64 secondsPerMinute { 60 };
-static constexpr juce::int64 secondsPerHour { 3600 };
-static constexpr juce::int64 secondsPerDay { 86400 };
-static constexpr juce::int64 secondsPerWeek { 604800 };
+static constexpr int64_t millisecondsPerSecond { 1000 };
+static constexpr int64_t secondsPerSecond { 1 };
+static constexpr int64_t secondsPerMinute { 60 };
+static constexpr int64_t secondsPerHour { 3600 };
+static constexpr int64_t secondsPerDay { 86400 };
+static constexpr int64_t secondsPerWeek { 604800 };
 static constexpr int monthsPerYear { 12 };
 static constexpr int noMonths { 0 };
-static constexpr juce::int64 decimalUnitBase { 1000 };
-static constexpr juce::int64 binaryUnitBase { 1024 };
-static constexpr juce::int64 byteMultiplier { 1 };
+static constexpr int64_t decimalUnitBase { 1000 };
+static constexpr int64_t binaryUnitBase { 1024 };
+static constexpr int64_t byteMultiplier { 1 };
 static constexpr int decimalRadix { 10 };
 static constexpr int octalRadix { 8 };
 static constexpr int permissionDigits { 4 };
@@ -48,7 +48,7 @@ static std::optional<KeyType> getKeyOfValue (std::string_view value, const std::
     return std::nullopt;
 }
 
-static juce::Result getFirstFailure (std::initializer_list<juce::Result> results)
+static jam::Result getFirstFailure (std::initializer_list<jam::Result> results)
 {
     for (const auto& result : results)
     {
@@ -56,19 +56,19 @@ static juce::Result getFirstFailure (std::initializer_list<juce::Result> results
             return result;
     }
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
-static std::pair<juce::Result, std::optional<int>> getMaxDepth (const Arguments& arguments)
+static std::pair<jam::Result, std::optional<int>> getMaxDepth (const Arguments& arguments)
 {
     if (not arguments.contains (Id::maxDepthOption))
-        return { juce::Result::ok(), std::nullopt };
+        return { jam::Result::ok(), std::nullopt };
 
     const auto [depthResult, maxDepth] { arguments.getInteger (Id::maxDepthOption, 0, 0) };
     return { depthResult, maxDepth };
 }
 
-static std::pair<juce::Result, jam::Array<Paths::EntryType>> getEntryTypes (const Arguments& arguments)
+static std::pair<jam::Result, jam::Array<Paths::EntryType>> getEntryTypes (const Arguments& arguments)
 {
     static constexpr std::array<std::pair<std::string_view, Paths::EntryType>, 3> entryTypeValues {
         std::pair<std::string_view, Paths::EntryType> { Id::fileValue, Paths::EntryType::file },
@@ -90,32 +90,32 @@ static std::pair<juce::Result, jam::Array<Paths::EntryType>> getEntryTypes (cons
     if (entryTypes.isEmpty())
         entryTypes.add (Paths::EntryType::file);
 
-    return { juce::Result::ok(), std::move (entryTypes) };
+    return { jam::Result::ok(), std::move (entryTypes) };
 }
 
-static std::string_view getLoweredAscii (std::string_view text, juce::Span<char> buffer)
+static std::string_view getLoweredAscii (std::string_view text, jam::Span<char> buffer)
 {
     const size_t length { std::min (text.size(), buffer.size()) };
 
     for (size_t index { 0 }; index < length; ++index)
-        buffer[index] = static_cast<char> (juce::CharacterFunctions::toLowerCase (text.at (index)));
+        buffer.at (index) = jam::Codec::Ascii::toLower (text.at (index));
 
     return std::string_view { buffer.data(), length };
 }
 
-static juce::int64 getSizeMultiplier (std::string_view unitText)
+static int64_t getSizeMultiplier (std::string_view unitText)
 {
     static constexpr size_t maxUnitLength { 8 };
-    static constexpr std::array<std::pair<std::string_view, juce::int64>, 9> sizeUnits {
-        std::pair<std::string_view, juce::int64> { Id::byteUnit, byteMultiplier },
-        std::pair<std::string_view, juce::int64> { Id::kiloUnit, decimalUnitBase },
-        std::pair<std::string_view, juce::int64> { Id::megaUnit, decimalUnitBase * decimalUnitBase },
-        std::pair<std::string_view, juce::int64> { Id::gigaUnit, decimalUnitBase * decimalUnitBase * decimalUnitBase },
-        std::pair<std::string_view, juce::int64> { Id::teraUnit, decimalUnitBase * decimalUnitBase * decimalUnitBase * decimalUnitBase },
-        std::pair<std::string_view, juce::int64> { Id::kibiUnit, binaryUnitBase },
-        std::pair<std::string_view, juce::int64> { Id::mebiUnit, binaryUnitBase * binaryUnitBase },
-        std::pair<std::string_view, juce::int64> { Id::gibiUnit, binaryUnitBase * binaryUnitBase * binaryUnitBase },
-        std::pair<std::string_view, juce::int64> { Id::tebiUnit, binaryUnitBase * binaryUnitBase * binaryUnitBase * binaryUnitBase }
+    static constexpr std::array<std::pair<std::string_view, int64_t>, 9> sizeUnits {
+        std::pair<std::string_view, int64_t> { Id::byteUnit, byteMultiplier },
+        std::pair<std::string_view, int64_t> { Id::kiloUnit, decimalUnitBase },
+        std::pair<std::string_view, int64_t> { Id::megaUnit, decimalUnitBase * decimalUnitBase },
+        std::pair<std::string_view, int64_t> { Id::gigaUnit, decimalUnitBase * decimalUnitBase * decimalUnitBase },
+        std::pair<std::string_view, int64_t> { Id::teraUnit, decimalUnitBase * decimalUnitBase * decimalUnitBase * decimalUnitBase },
+        std::pair<std::string_view, int64_t> { Id::kibiUnit, binaryUnitBase },
+        std::pair<std::string_view, int64_t> { Id::mebiUnit, binaryUnitBase * binaryUnitBase },
+        std::pair<std::string_view, int64_t> { Id::gibiUnit, binaryUnitBase * binaryUnitBase * binaryUnitBase },
+        std::pair<std::string_view, int64_t> { Id::tebiUnit, binaryUnitBase * binaryUnitBase * binaryUnitBase * binaryUnitBase }
     };
 
     if (unitText.size() > maxUnitLength)
@@ -125,7 +125,7 @@ static juce::int64 getSizeMultiplier (std::string_view unitText)
     return getKeyOfValue (getLoweredAscii (unitText, lowered), sizeUnits).value_or (0);
 }
 
-static std::optional<juce::int64> getSizeBytes (std::string_view digitsText)
+static std::optional<int64_t> getSizeBytes (std::string_view digitsText)
 {
     const char* const digitsEnd { digitsText.data() + digitsText.size() };
     std::uint64_t number { 0 };
@@ -135,10 +135,10 @@ static std::optional<juce::int64> getSizeBytes (std::string_view digitsText)
     if (numberError != std::errc {} or multiplier == 0)
         return std::nullopt;
 
-    return static_cast<juce::int64> (number) * multiplier;
+    return static_cast<int64_t> (number) * multiplier;
 }
 
-static std::optional<juce::Range<juce::int64>> getSizeRange (std::string_view text)
+static std::optional<jam::Range<int64_t>> getSizeRange (std::string_view text)
 {
     const bool hasPlus { not text.empty() and text.front() == static_cast<char> (Chars::plus) };
     const bool hasDash { not text.empty() and text.front() == static_cast<char> (Chars::dash) };
@@ -148,17 +148,17 @@ static std::optional<juce::Range<juce::int64>> getSizeRange (std::string_view te
         return std::nullopt;
 
     if (hasPlus)
-        return juce::Range<juce::int64> { *bytes, std::numeric_limits<juce::int64>::max() };
+        return jam::Range<int64_t> { *bytes, std::numeric_limits<int64_t>::max() };
 
     if (hasDash)
-        return juce::Range<juce::int64> { 0, *bytes + 1 };
+        return jam::Range<int64_t> { 0, *bytes + 1 };
 
-    return juce::Range<juce::int64> { *bytes, *bytes + 1 };
+    return jam::Range<int64_t> { *bytes, *bytes + 1 };
 }
 
-static std::pair<juce::Result, jam::Array<juce::Range<juce::int64>>> getSizeRanges (const Arguments& arguments)
+static std::pair<jam::Result, jam::Array<jam::Range<int64_t>>> getSizeRanges (const Arguments& arguments)
 {
-    jam::Array<juce::Range<juce::int64>> sizeRanges;
+    jam::Array<jam::Range<int64_t>> sizeRanges;
 
     for (const auto& value : arguments.getValues (Id::sizeOption))
     {
@@ -167,20 +167,20 @@ static std::pair<juce::Result, jam::Array<juce::Range<juce::int64>>> getSizeRang
         if (sizeRange.has_value())
             sizeRanges.add (*sizeRange);
         else
-            return { Stdio::fail (text::Diagnostics::failSizeInvalid, value), jam::Array<juce::Range<juce::int64>> {} };
+            return { Stdio::fail (text::Diagnostics::failSizeInvalid, value), jam::Array<jam::Range<int64_t>> {} };
     }
 
-    return { juce::Result::ok(), std::move (sizeRanges) };
+    return { jam::Result::ok(), std::move (sizeRanges) };
 }
 
-static std::optional<juce::int64> getEpochMilliseconds (std::string_view text)
+static std::optional<int64_t> getEpochMilliseconds (std::string_view text)
 {
     std::uint64_t seconds { 0 };
     const char* const textEnd { text.data() + text.size() };
     const auto [secondsEnd, secondsError] { std::from_chars (text.data(), textEnd, seconds) };
 
     if (secondsError == std::errc {} and secondsEnd == textEnd)
-        return static_cast<juce::int64> (seconds) * millisecondsPerSecond;
+        return static_cast<int64_t> (seconds) * millisecondsPerSecond;
 
     return std::nullopt;
 }
@@ -234,7 +234,7 @@ static std::optional<std::tuple<int, int, int>> getTimeParts (std::string_view t
     return std::tuple<int, int, int> { *hours, *minutes, *seconds };
 }
 
-static std::optional<juce::int64> getLocalMilliseconds (std::string_view text)
+static std::optional<int64_t> getLocalMilliseconds (std::string_view text)
 {
     const bool isDateOnly { text.size() == dateSize };
     const bool isDateTime { text.size() == dateTimeSize };
@@ -250,7 +250,7 @@ static std::optional<juce::int64> getLocalMilliseconds (std::string_view text)
     const auto& [year, month, day] { *date };
 
     if (isDateOnly)
-        return juce::Time (year, month - 1, day, firstHour, firstMinuteOrSecond, firstMinuteOrSecond, 0, true).toMilliseconds();
+        return jam::Time (year, month - 1, day, firstHour, firstMinuteOrSecond, firstMinuteOrSecond, 0, true).toMilliseconds();
 
     const auto time { getTimeParts (text) };
 
@@ -258,25 +258,25 @@ static std::optional<juce::int64> getLocalMilliseconds (std::string_view text)
         return std::nullopt;
 
     const auto& [hours, minutes, seconds] { *time };
-    return juce::Time (year, month - 1, day, hours, minutes, seconds, 0, true).toMilliseconds();
+    return jam::Time (year, month - 1, day, hours, minutes, seconds, 0, true).toMilliseconds();
 }
 
-static juce::Time getMonthsEarlier (const juce::Time& time, int months)
+static jam::Time getMonthsEarlier (const jam::Time& time, int months)
 {
     const int monthIndex { time.getYear() * monthsPerYear + time.getMonth() - months };
-    return juce::Time { monthIndex / monthsPerYear, monthIndex % monthsPerYear, time.getDayOfMonth(), time.getHours(), time.getMinutes(), time.getSeconds() };
+    return jam::Time { monthIndex / monthsPerYear, monthIndex % monthsPerYear, time.getDayOfMonth(), time.getHours(), time.getMinutes(), time.getSeconds() };
 }
 
-static std::optional<std::tuple<juce::int64, int, const char*>> getDurationTerm (const char* cursor, const char* textEnd)
+static std::optional<std::tuple<int64_t, int, const char*>> getDurationTerm (const char* cursor, const char* textEnd)
 {
-    static constexpr std::array<std::tuple<std::string_view, juce::int64, int>, 7> durationUnits {
-        std::tuple<std::string_view, juce::int64, int> { Id::secondUnit, secondsPerSecond, noMonths },
-        std::tuple<std::string_view, juce::int64, int> { Id::minuteUnit, secondsPerMinute, noMonths },
-        std::tuple<std::string_view, juce::int64, int> { Id::hourUnit, secondsPerHour, noMonths },
-        std::tuple<std::string_view, juce::int64, int> { Id::dayUnit, secondsPerDay, noMonths },
-        std::tuple<std::string_view, juce::int64, int> { Id::weekUnit, secondsPerWeek, noMonths },
-        std::tuple<std::string_view, juce::int64, int> { Id::monthUnit, 0, 1 },
-        std::tuple<std::string_view, juce::int64, int> { Id::yearUnit, 0, monthsPerYear }
+    static constexpr std::array<std::tuple<std::string_view, int64_t, int>, 7> durationUnits {
+        std::tuple<std::string_view, int64_t, int> { Id::secondUnit, secondsPerSecond, noMonths },
+        std::tuple<std::string_view, int64_t, int> { Id::minuteUnit, secondsPerMinute, noMonths },
+        std::tuple<std::string_view, int64_t, int> { Id::hourUnit, secondsPerHour, noMonths },
+        std::tuple<std::string_view, int64_t, int> { Id::dayUnit, secondsPerDay, noMonths },
+        std::tuple<std::string_view, int64_t, int> { Id::weekUnit, secondsPerWeek, noMonths },
+        std::tuple<std::string_view, int64_t, int> { Id::monthUnit, 0, 1 },
+        std::tuple<std::string_view, int64_t, int> { Id::yearUnit, 0, monthsPerYear }
     };
     std::uint64_t amount { 0 };
     const auto [amountEnd, amountError] { std::from_chars (cursor, textEnd, amount) };
@@ -286,7 +286,7 @@ static std::optional<std::tuple<juce::int64, int, const char*>> getDurationTerm 
 
     const char* const unitEnd { std::find_if (amountEnd, textEnd, [] (char character)
     {
-        return juce::CharacterFunctions::isDigit (character);
+        return jam::Codec::Ascii::isDigit (character);
     }) };
     static constexpr size_t maxDurationUnitLength { 16 };
     const std::string_view unitSlice { amountEnd, static_cast<size_t> (unitEnd - amountEnd) };
@@ -300,18 +300,18 @@ static std::optional<std::tuple<juce::int64, int, const char*>> getDurationTerm 
     for (const auto& [unitText, unitSeconds, unitMonths] : durationUnits)
     {
         if (Arguments::matchesOption (loweredUnit, unitText))
-            return std::tuple<juce::int64, int, const char*> { static_cast<juce::int64> (amount) * unitSeconds, static_cast<int> (amount) * unitMonths, unitEnd };
+            return std::tuple<int64_t, int, const char*> { static_cast<int64_t> (amount) * unitSeconds, static_cast<int> (amount) * unitMonths, unitEnd };
     }
 
     return std::nullopt;
 }
 
-static std::optional<juce::int64> getDurationCutoff (std::string_view text)
+static std::optional<int64_t> getDurationCutoff (std::string_view text)
 {
     if (text.empty())
         return std::nullopt;
 
-    juce::int64 seconds { 0 };
+    int64_t seconds { 0 };
     int months { 0 };
     const char* cursor { text.data() };
     const char* const textEnd { text.data() + text.size() };
@@ -329,11 +329,11 @@ static std::optional<juce::int64> getDurationCutoff (std::string_view text)
         cursor = termEnd;
     }
 
-    const juce::Time earlier { juce::Time (juce::Time::getCurrentTime().toMilliseconds() - seconds * millisecondsPerSecond) };
+    const jam::Time earlier { jam::Time (jam::Time::getCurrentTime().toMilliseconds() - seconds * millisecondsPerSecond) };
     return getMonthsEarlier (earlier, months).toMilliseconds();
 }
 
-static std::optional<juce::int64> getCutoffMilliseconds (std::string_view text)
+static std::optional<int64_t> getCutoffMilliseconds (std::string_view text)
 {
     const std::string_view epochPrefix { Id::epochPrefix };
 
@@ -348,20 +348,20 @@ static std::optional<juce::int64> getCutoffMilliseconds (std::string_view text)
     return getLocalMilliseconds (text);
 }
 
-static std::pair<juce::Result, std::optional<juce::int64>> getCutoffOption (const Arguments& arguments, std::string_view option)
+static std::pair<jam::Result, std::optional<int64_t>> getCutoffOption (const Arguments& arguments, std::string_view option)
 {
     if (not arguments.contains (option))
-        return { juce::Result::ok(), std::nullopt };
+        return { jam::Result::ok(), std::nullopt };
 
     const auto cutoff { getCutoffMilliseconds (arguments.getValueView (option)) };
 
     if (cutoff.has_value())
-        return { juce::Result::ok(), cutoff };
+        return { jam::Result::ok(), cutoff };
 
     return { Stdio::fail (text::Diagnostics::failTimeInvalid, arguments.getValueView (option)), std::nullopt };
 }
 
-static std::pair<juce::Result, SortKey> getSortKey (const Arguments& arguments)
+static std::pair<jam::Result, SortKey> getSortKey (const Arguments& arguments)
 {
     static constexpr std::array<std::pair<std::string_view, SortKey>, 3> sortValues {
         std::pair<std::string_view, SortKey> { Id::nameValue, SortKey::name },
@@ -371,23 +371,23 @@ static std::pair<juce::Result, SortKey> getSortKey (const Arguments& arguments)
     const std::string_view value { arguments.getValueView (Id::sortOption) };
 
     if (value.empty())
-        return { juce::Result::ok(), SortKey::name };
+        return { jam::Result::ok(), SortKey::name };
 
     const auto sortKey { getKeyOfValue (value, sortValues) };
 
     if (sortKey.has_value())
-        return { juce::Result::ok(), *sortKey };
+        return { jam::Result::ok(), *sortKey };
 
     return { Stdio::fail (text::Diagnostics::failChoiceInvalid, Arguments::getOptionName (Id::sortOption)), SortKey::name };
 }
 
-std::pair<juce::Result, std::unique_ptr<EntryFilter>> EntryFilter::create (const Arguments& arguments)
+std::pair<jam::Result, std::unique_ptr<EntryFilter>> EntryFilter::create (const Arguments& arguments)
 {
     auto [typeResult, entryTypes] { getEntryTypes (arguments) };
     auto [sizeResult, sizeRanges] { getSizeRanges (arguments) };
     const auto [withinResult, withinMilliseconds] { getCutoffOption (arguments, Id::changedWithinOption) };
     const auto [beforeResult, beforeMilliseconds] { getCutoffOption (arguments, Id::changedBeforeOption) };
-    const juce::Result filterResult { getFirstFailure ({ typeResult, sizeResult, withinResult, beforeResult }) };
+    const jam::Result filterResult { getFirstFailure ({ typeResult, sizeResult, withinResult, beforeResult }) };
 
     if (filterResult.failed())
         return { filterResult, nullptr };
@@ -396,9 +396,9 @@ std::pair<juce::Result, std::unique_ptr<EntryFilter>> EntryFilter::create (const
 }
 
 EntryFilter::EntryFilter (jam::Array<Paths::EntryType> newEntryTypes,
-                          jam::Array<juce::Range<juce::int64>> newSizeRanges,
-                          std::optional<juce::int64> newChangedWithinMilliseconds,
-                          std::optional<juce::int64> newChangedBeforeMilliseconds)
+                          jam::Array<jam::Range<int64_t>> newSizeRanges,
+                          std::optional<int64_t> newChangedWithinMilliseconds,
+                          std::optional<int64_t> newChangedBeforeMilliseconds)
     : entryTypes (std::move (newEntryTypes)),
       sizeRanges (std::move (newSizeRanges)),
       changedWithinMilliseconds (newChangedWithinMilliseconds),
@@ -410,10 +410,10 @@ bool EntryFilter::isMatching (const Paths::ListedEntry& listedEntry) const
 {
     const auto& [start, length, entryType, metadata] { listedEntry };
     const auto& [size, modifiedMilliseconds, permissions] { metadata };
-    juce::ignoreUnused (start, length, permissions);
+    jam::ignoreUnused (start, length, permissions);
     const bool isTypeMatch { std::find (entryTypes.begin(), entryTypes.end(), entryType) != entryTypes.end() };
-    const juce::int64 fileSize { size };
-    const bool isSizeMatch { sizeRanges.isEmpty() or (entryType == Paths::EntryType::file and std::all_of (sizeRanges.begin(), sizeRanges.end(), [fileSize] (const juce::Range<juce::int64>& sizeRange)
+    const int64_t fileSize { size };
+    const bool isSizeMatch { sizeRanges.isEmpty() or (entryType == Paths::EntryType::file and std::all_of (sizeRanges.begin(), sizeRanges.end(), [fileSize] (const jam::Range<int64_t>& sizeRange)
     {
         return sizeRange.contains (fileSize);
     })) };
@@ -441,16 +441,16 @@ bool EntryFilter::isFiltering() const noexcept
 static Paths::ListedEntry getVerifiedListedEntry (const Paths::Entry& entry)
 {
     const auto [listResult, listedEntry] { Paths::getListedEntry (entry) };
-    jassert (listResult.wasOk());
+    EXPECT (listResult.wasOk());
     return listedEntry;
 }
 
-static juce::int64 getSortValue (const Paths::Entry& entry, SortKey sortKey)
+static int64_t getSortValue (const Paths::Entry& entry, SortKey sortKey)
 {
     const auto listedEntry { getVerifiedListedEntry (entry) };
     const auto& [start, length, entryType, metadata] { listedEntry };
     const auto& [size, modifiedMilliseconds, permissions] { metadata };
-    juce::ignoreUnused (start, length, entryType, permissions);
+    jam::ignoreUnused (start, length, entryType, permissions);
 
     if (sortKey == SortKey::mtime)
         return modifiedMilliseconds;
@@ -463,8 +463,8 @@ static juce::int64 getSortValue (const Paths::Entry& entry, SortKey sortKey)
 
 static bool isOrderedBefore (const Paths::Entry& firstEntry, const Paths::Entry& secondEntry, SortKey sortKey)
 {
-    const juce::int64 firstValue { getSortValue (firstEntry, sortKey) };
-    const juce::int64 secondValue { getSortValue (secondEntry, sortKey) };
+    const int64_t firstValue { getSortValue (firstEntry, sortKey) };
+    const int64_t secondValue { getSortValue (secondEntry, sortKey) };
 
     if (firstValue != secondValue)
         return firstValue < secondValue;
@@ -472,7 +472,7 @@ static bool isOrderedBefore (const Paths::Entry& firstEntry, const Paths::Entry&
     return Paths::getDisplayPath (firstEntry).compare (Paths::getDisplayPath (secondEntry)) < 0;
 }
 
-static std::pair<juce::Result, jam::Array<Paths::Entry>> getMatchingEntries (const jam::Array<Paths::Entry>& entries, const EntryFilter& filter)
+static std::pair<jam::Result, jam::Array<Paths::Entry>> getMatchingEntries (const jam::Array<Paths::Entry>& entries, const EntryFilter& filter)
 {
     jam::Array<Paths::Entry> matchingEntries;
 
@@ -487,7 +487,7 @@ static std::pair<juce::Result, jam::Array<Paths::Entry>> getMatchingEntries (con
             matchingEntries.add (entry);
     }
 
-    return { juce::Result::ok(), std::move (matchingEntries) };
+    return { jam::Result::ok(), std::move (matchingEntries) };
 }
 
 static void sortEntries (jam::Array<Paths::Entry>& entries, SortKey sortKey, bool isReversed)
@@ -504,7 +504,7 @@ static void sortEntries (jam::Array<Paths::Entry>& entries, SortKey sortKey, boo
         std::reverse (entries.begin(), entries.end());
 }
 
-static void appendInteger (jam::String& text, juce::int64 value, int radix)
+static void appendInteger (jam::String& text, int64_t value, int radix)
 {
     std::array<char, maxIntegerDigits> digits {};
     [[maybe_unused]] const auto [end, error] { std::to_chars (digits.data(), std::next (digits.data(), static_cast<std::ptrdiff_t> (digits.size())), value, radix) };
@@ -552,19 +552,19 @@ static void appendEntryMembers (jam::String& members, const Paths::Entry& entry,
 {
     const auto& [start, length, entryType, metadata] { listedEntry };
     const auto& [size, modifiedMilliseconds, permissions] { metadata };
-    juce::ignoreUnused (start, length);
+    jam::ignoreUnused (start, length);
     jam::JsonWriter::appendKey (members, Id::path);
-    jam::JsonWriter::appendString (members, Paths::getDisplayPath (entry), juce::JSON::Encoding::utf8);
+    jam::JsonWriter::appendString (members, Paths::getDisplayPath (entry), jam::JsonWriter::Encoding::utf8);
     jam::JsonWriter::appendKey (members, Id::type);
-    jam::JsonWriter::appendString (members, getEntryTypeName (entryType), juce::JSON::Encoding::utf8);
+    jam::JsonWriter::appendString (members, getEntryTypeName (entryType), jam::JsonWriter::Encoding::utf8);
     jam::JsonWriter::appendKey (members, Id::sizeValue);
     appendInteger (members, size, decimalRadix);
     jam::JsonWriter::appendKey (members, Id::mtimeValue);
-    jam::JsonWriter::appendString (members, jam::Strings::getView (juce::Time (modifiedMilliseconds).toISO8601 (true)), juce::JSON::Encoding::utf8);
+    jam::JsonWriter::appendString (members, jam::Strings::getView (jam::Time (modifiedMilliseconds).toISO8601 (true)), jam::JsonWriter::Encoding::utf8);
     jam::JsonWriter::appendKey (members, Id::mode);
     appendModeString (members, permissions);
     jam::JsonWriter::appendKey (members, Id::target);
-    jam::JsonWriter::appendString (members, getLinkTarget (entry, entryType), juce::JSON::Encoding::utf8);
+    jam::JsonWriter::appendString (members, getLinkTarget (entry, entryType), jam::JsonWriter::Encoding::utf8);
 }
 
 static void appendEntries (jam::String& output, const jam::Array<Paths::Entry>& entries, bool isJson)
@@ -593,13 +593,13 @@ Stdio::Output FindFiles::run (const Arguments& arguments)
     const auto [depthResult, maxDepth] { getMaxDepth (arguments) };
     const auto [filterResult, filter] { EntryFilter::create (arguments) };
     const auto [sortResult, sortKey] { getSortKey (arguments) };
-    const juce::Result optionsResult { getFirstFailure ({ depthResult, filterResult, sortResult }) };
+    const jam::Result optionsResult { getFirstFailure ({ depthResult, filterResult, sortResult }) };
 
     if (optionsResult.failed())
         return Stdio::getFailure (optionsResult);
 
     const auto positionals (arguments.getPositionals (0));
-    const auto rawPaths (positionals.empty() ? juce::Span<const std::string_view> { Paths::defaultPaths } : positionals);
+    const auto rawPaths (positionals.empty() ? jam::Span<const std::string_view> { Paths::defaultPaths } : positionals);
     const bool isListingEntries { filter->isIncludingNonFiles() };
     const bool isReadingMetadata { arguments.contains (Id::sizeOption)
                                 or arguments.contains (Id::changedWithinOption)
@@ -615,9 +615,9 @@ Stdio::Output FindFiles::run (const Arguments& arguments)
                                                   isListingEntries,
                                                   isReadingMetadata) };
     auto& [failurePaths, failureResults] { pathFailures };
-    juce::ignoreUnused (failurePaths);
+    jam::ignoreUnused (failurePaths);
     const bool hasFailures { not failureResults.isEmpty() };
-    auto [matchResult, selected] { filter->isFiltering() ? getMatchingEntries (files, *filter) : std::pair<juce::Result, jam::Array<Paths::Entry>> { juce::Result::ok(), std::move (files) } };
+    auto [matchResult, selected] { filter->isFiltering() ? getMatchingEntries (files, *filter) : std::pair<jam::Result, jam::Array<Paths::Entry>> { jam::Result::ok(), std::move (files) } };
 
     if (matchResult.failed())
         return Stdio::getFailure (matchResult);
@@ -636,7 +636,7 @@ Stdio::Output FindFiles::run (const Arguments& arguments)
     return Stdio::getOutput (exitCode, Stdio::getDocuments (std::move (output)), std::move (sortedFailures));
 }
 
-juce::Result FindFiles::getListOnlyFailure (const Arguments& arguments)
+jam::Result FindFiles::getListOnlyFailure (const Arguments& arguments)
 {
     static constexpr std::array listOnlyOptions { Id::maxDepthOption, Id::typeOption, Id::sizeOption, Id::changedWithinOption, Id::changedBeforeOption, Id::sortOption, Id::reverseOption, Id::jsonOption };
 
@@ -646,5 +646,5 @@ juce::Result FindFiles::getListOnlyFailure (const Arguments& arguments)
             return Stdio::fail (text::Diagnostics::failFlagUnknown, Arguments::getOptionName (option));
     }
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }

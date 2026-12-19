@@ -311,6 +311,7 @@ namespace Id
     static constexpr std::string_view wordBreakCharacters            { " \t"                                                       };///< Characters that separate the words of BAT_OPTS.
     static constexpr std::string_view noGridStyleSheet               { ".metrics { tableLineThickness: 0em; ruleThickness: 0em; }" };///< Style sheet that hides the grid lines of a page.
     static constexpr std::string_view themeFolderName                { "themes"                                                    };///< Folder name of the bat themes.
+    static constexpr std::string_view localAppDataVariable           { "LOCALAPPDATA"                                              };///< Environment variable naming the Windows local application data folder.
 
 /**______________________________END OF NAMESPACE______________________________*/
 }// namespace Id

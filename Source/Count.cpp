@@ -10,7 +10,7 @@ static size_t getWordCount (std::string_view bytes)
 
     for (const auto byte : bytes)
     {
-        const bool isSeparator { juce::CharacterFunctions::isWhitespace (byte) };
+        const bool isSeparator { jam::Codec::Ascii::isWhitespace (byte) };
         wordCount += static_cast<size_t> (not isSeparator and not isInWord);
         isInWord = not isSeparator;
     }
@@ -21,7 +21,7 @@ static size_t getWordCount (std::string_view bytes)
 static std::tuple<size_t, size_t, size_t> getCounts (std::string_view bytes, const std::tuple<bool, bool, bool>& selection)
 {
     const auto& [isLines, isWords, isBytes] { selection };
-    juce::ignoreUnused (isBytes);
+    jam::ignoreUnused (isBytes);
     return { isLines ? jam::simd::countByte (bytes.data(), bytes.size(), static_cast<char> (Chars::newline)) : size_t { 0 }, isWords ? getWordCount (bytes) : size_t { 0 }, bytes.size() };
 }
 
@@ -106,7 +106,7 @@ static Stdio::Output runStandardInput (const Arguments& arguments, const Input::
     return Stdio::getOutput (Stdio::exitSuccess, Stdio::getDocuments (std::move (output)));
 }
 
-static Stdio::Output runFiles (const Arguments& arguments, juce::Span<const std::string_view> rawPaths)
+static Stdio::Output runFiles (const Arguments& arguments, jam::Span<const std::string_view> rawPaths)
 {
     const auto [readStatus, files] { Paths::getReadableFiles (rawPaths, {}, {}, false, false) };
 
@@ -146,7 +146,7 @@ static Stdio::Output runFiles (const Arguments& arguments, juce::Span<const std:
     return Stdio::getOutput (Stdio::exitSuccess, Stdio::getDocuments (std::move (output)));
 }
 
-Arguments Count::getArguments (juce::Span<const std::string_view> argumentList)
+Arguments Count::getArguments (jam::Span<const std::string_view> argumentList)
 {
     return Arguments { argumentList, { Id::countLinesOption, Id::countWordsOption, Id::countBytesOption }, {}, {} };
 }

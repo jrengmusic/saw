@@ -2,13 +2,6 @@
 #include "Stdio.h"
 #include "generated/Generated.h"
 
-static char getLowerCaseAscii (char byte) noexcept
-{
-    if (byte >= static_cast<char> (Chars::upperA) and byte <= static_cast<char> (Chars::upperZ)) return static_cast<char> (byte + (Chars::lowerA - Chars::upperA));
-
-    return byte;
-}
-
 static char getUpperCaseAscii (char byte) noexcept
 {
     if (byte >= static_cast<char> (Chars::lowerA) and byte <= static_cast<char> (Chars::lowerZ)) return static_cast<char> (byte - (Chars::lowerA - Chars::upperA));
@@ -24,7 +17,7 @@ static bool isWordByte (char byte) noexcept
 static jam::String getFoldedText (std::string_view sourceText, bool isIgnoreCase)
 {
     jam::String folded { sourceText };
-    if (isIgnoreCase) std::transform (folded.rawData(), std::next (folded.rawData(), static_cast<std::ptrdiff_t> (folded.size())), folded.rawData(), getLowerCaseAscii);
+    if (isIgnoreCase) std::transform (folded.rawData(), std::next (folded.rawData(), static_cast<std::ptrdiff_t> (folded.size())), folded.rawData(), jam::Codec::Ascii::toLower);
     return folded;
 }
 
@@ -36,7 +29,7 @@ static jam::String getEscapedLiteralRegex (std::string_view literal, bool isIgno
     {
         if (isIgnoreCase and jam::Document::isLetter (static_cast<unsigned char> (byte)))
         {
-            const char lowerByte { getLowerCaseAscii (byte) };
+            const char lowerByte { jam::Codec::Ascii::toLower (byte) };
             jam::Codec::Utf8::appendEncoded (regex, Chars::openBracket);
             jam::Codec::Utf8::appendEncoded (regex, lowerByte);
             jam::Codec::Utf8::appendEncoded (regex, getUpperCaseAscii (lowerByte));
@@ -63,7 +56,7 @@ static bool isWordAdjacent (std::string_view line, std::string_view match) noexc
     return (start > 0 and isWordByte (line.at (start - 1))) or (end < line.size() and isWordByte (line.at (end)));
 }
 
-static juce::Result getTextsValidity (juce::Span<const std::string_view> patternTexts)
+static jam::Result getTextsValidity (jam::Span<const std::string_view> patternTexts)
 {
     for (const std::string_view patternText : patternTexts)
     {
@@ -72,10 +65,10 @@ static juce::Result getTextsValidity (juce::Span<const std::string_view> pattern
         if (patternText.find (static_cast<char> (Chars::newline)) != std::string_view::npos) return Stdio::fail (text::Diagnostics::failPatternNewline);
     }
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
-static jam::String getRegexSource (juce::Span<const std::string_view> patternTexts, bool isRegex, bool isIgnoreCase)
+static jam::String getRegexSource (jam::Span<const std::string_view> patternTexts, bool isRegex, bool isIgnoreCase)
 {
     if (patternTexts.size() == 1) return jam::String { patternTexts.front() };
 
@@ -83,7 +76,7 @@ static jam::String getRegexSource (juce::Span<const std::string_view> patternTex
 
     for (size_t index { 0 }; index < patternTexts.size(); ++index)
     {
-        const std::string_view patternText { patternTexts[index] };
+        const std::string_view patternText { patternTexts.at (index) };
 
         if (index > 0) jam::Codec::Utf8::appendEncoded (source, Chars::pipe);
 
@@ -96,7 +89,7 @@ static jam::String getRegexSource (juce::Span<const std::string_view> patternTex
     return source;
 }
 
-static jam::String getJoinedTexts (juce::Span<const std::string_view> patternTexts)
+static jam::String getJoinedTexts (jam::Span<const std::string_view> patternTexts)
 {
     jam::String joined;
 
@@ -104,13 +97,13 @@ static jam::String getJoinedTexts (juce::Span<const std::string_view> patternTex
     {
         if (index > 0) jam::Codec::Utf8::appendEncoded (joined, Chars::pipe);
 
-        jam::String::appendBytes (joined, patternTexts[index]);
+        jam::String::appendBytes (joined, patternTexts.at (index));
     }
 
     return joined;
 }
 
-static jam::Strings getPrefilterLiterals (juce::Span<const std::string_view> patternTexts, bool isIgnoreCase)
+static jam::Strings getPrefilterLiterals (jam::Span<const std::string_view> patternTexts, bool isIgnoreCase)
 {
     jam::Strings literals;
 
@@ -191,7 +184,7 @@ Pattern::Pattern (Access,
 
 size_t Pattern::findCandidate (std::string_view bytes, size_t offset, jam::RegExpAutomaton& automaton) const
 {
-    assert (offset <= bytes.size());
+    EXPECT (offset <= bytes.size());
 
     if (literalSet != nullptr)
         return literalSet->findNext (bytes, offset);
@@ -210,14 +203,14 @@ bool Pattern::isConfirmed() const noexcept
     return program != nullptr;
 }
 
-std::pair<juce::Result, std::unique_ptr<Pattern>> Pattern::create (juce::Span<const std::string_view> patternTexts,
+std::pair<jam::Result, std::unique_ptr<Pattern>> Pattern::create (jam::Span<const std::string_view> patternTexts,
                                                                    bool isRegex,
                                                                    bool isIgnoreCase,
                                                                    bool isExactLine,
                                                                    bool isWord)
 {
-    assert (patternTexts.size() > 0);
-    const juce::Result validity { getTextsValidity (patternTexts) };
+    EXPECT (patternTexts.size() > 0);
+    const jam::Result validity { getTextsValidity (patternTexts) };
 
     if (validity.failed()) return { validity, nullptr };
 
@@ -227,7 +220,7 @@ std::pair<juce::Result, std::unique_ptr<Pattern>> Pattern::create (juce::Span<co
     if (patternTexts.size() == 1 and not isRegex)
     {
         const size_t literalSize { patternTexts.front().size() };
-        return { juce::Result::ok(), std::make_unique<Pattern> (Access {}, nullptr, nullptr, literalSize, getLiteralSet (getPrefilterLiterals (patternTexts, isIgnoreCase), isIgnoreCase), patternText, not hasCarriageReturn, isExactLine, isWord) };
+        return { jam::Result::ok(), std::make_unique<Pattern> (Access {}, nullptr, nullptr, literalSize, getLiteralSet (getPrefilterLiterals (patternTexts, isIgnoreCase), isIgnoreCase), patternText, not hasCarriageReturn, isExactLine, isWord) };
     }
 
     const jam::String rawPattern { getRegexSource (patternTexts, isRegex, isIgnoreCase) };
@@ -238,7 +231,7 @@ std::pair<juce::Result, std::unique_ptr<Pattern>> Pattern::create (juce::Span<co
         auto compiled { std::make_unique<jam::RegExp> (compiledPattern) };
         auto program { jam::RegExpProgram::create (*compiled) };
         auto literals (isRegex ? getPrefilterLiterals (compiledPattern, *compiled, isIgnoreCase) : getPrefilterLiterals (patternTexts, isIgnoreCase));
-        return { juce::Result::ok(), std::make_unique<Pattern> (Access {}, std::move (compiled), std::move (program), size_t {}, getLiteralSet (std::move (literals), isIgnoreCase), patternText, not isRegex and not hasCarriageReturn, isExactLine, isWord) };
+        return { jam::Result::ok(), std::make_unique<Pattern> (Access {}, std::move (compiled), std::move (program), size_t {}, getLiteralSet (std::move (literals), isIgnoreCase), patternText, not isRegex and not hasCarriageReturn, isExactLine, isWord) };
     }
     catch (const std::invalid_argument& error)
     {
@@ -246,7 +239,7 @@ std::pair<juce::Result, std::unique_ptr<Pattern>> Pattern::create (juce::Span<co
     }
 }
 
-std::pair<juce::Result, Pattern::Captures> Pattern::findNext (std::string_view line, size_t offset) const
+std::pair<jam::Result, Pattern::Captures> Pattern::findNext (std::string_view line, size_t offset) const
 {
     if (regExp != nullptr)
         return findSpan (line, offset);
@@ -264,9 +257,9 @@ std::pair<juce::Result, Pattern::Captures> Pattern::findNext (std::string_view l
     }
 }
 
-std::pair<juce::Result, Pattern::Captures> Pattern::findSpan (std::string_view line, size_t offset) const
+std::pair<jam::Result, Pattern::Captures> Pattern::findSpan (std::string_view line, size_t offset) const
 {
-    if (offset > line.size()) return { juce::Result::ok(), Captures {} };
+    if (offset > line.size()) return { jam::Result::ok(), Captures {} };
 
     if (regExp == nullptr)
     {
@@ -276,20 +269,20 @@ std::pair<juce::Result, Pattern::Captures> Pattern::findSpan (std::string_view l
 
         if (pos < line.size() and isExactMatch) captures.add (line.substr (pos, literalSize));
 
-        return { juce::Result::ok(), std::move (captures) };
+        return { jam::Result::ok(), std::move (captures) };
     }
 
     if (program != nullptr and not program->hasEmptyRepetition())
-        return { juce::Result::ok(), program->findNext (*regExp, line, offset) };
+        return { jam::Result::ok(), program->findNext (*regExp, line, offset) };
 
     return findBacktracked (line, offset);
 }
 
-std::pair<juce::Result, Pattern::Captures> Pattern::findBacktracked (std::string_view line, size_t offset) const
+std::pair<jam::Result, Pattern::Captures> Pattern::findBacktracked (std::string_view line, size_t offset) const
 {
     try
     {
-        return { juce::Result::ok(), regExp->findNext (line, offset) };
+        return { jam::Result::ok(), regExp->findNext (line, offset) };
     }
     catch (const std::overflow_error&)
     {
@@ -297,10 +290,10 @@ std::pair<juce::Result, Pattern::Captures> Pattern::findBacktracked (std::string
     }
 }
 
-std::pair<juce::Result, bool> Pattern::hasMatch (std::string_view line, jam::RegExpAutomaton& automaton) const
+std::pair<jam::Result, bool> Pattern::hasMatch (std::string_view line, jam::RegExpAutomaton& automaton) const
 {
     if (program != nullptr)
-        return { juce::Result::ok(), automaton.hasMatch (*regExp, *program, line) };
+        return { jam::Result::ok(), automaton.hasMatch (*regExp, *program, line) };
 
     if (regExp == nullptr)
     {
@@ -316,7 +309,7 @@ std::pair<juce::Result, bool> Pattern::hasMatch (std::string_view line, jam::Reg
         return { result, result.wasOk() and captures.size() > 0 };
     }
 
-    return { juce::Result::ok(), false };
+    return { jam::Result::ok(), false };
 }
 
 int Pattern::getNumCaptureGroups() const noexcept

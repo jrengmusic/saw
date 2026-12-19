@@ -14,7 +14,7 @@ static jam::String getRecordName (std::string_view transactionId)
     return jam::String { transactionId } + Id::recordSuffix;
 }
 
-static jam::Strings getSortedIds (const juce::File& directory)
+static jam::Strings getSortedIds (const jam::File& directory)
 {
     jam::Strings ids;
 
@@ -28,10 +28,10 @@ static jam::Strings getSortedIds (const juce::File& directory)
     return ids;
 }
 
-static juce::Result writeBlob (const juce::File& blobFile, const StagedFile& stagedFile)
+static jam::Result writeBlob (const jam::File& blobFile, const StagedFile& stagedFile)
 {
     if (not stagedFile.isExisting())
-        return juce::Result::ok();
+        return jam::Result::ok();
 
     if (jam::File::isSwappable (stagedFile.getTargetFile(), blobFile.getParentDirectory()))
         return Writer::toStagedFile (blobFile, stagedFile.getTargetFile(), stagedFile.getPlannedBytes());
@@ -39,12 +39,12 @@ static juce::Result writeBlob (const juce::File& blobFile, const StagedFile& sta
     return Writer::toNewFile (blobFile, stagedFile.getOriginalBytes());
 }
 
-static jam::Array<juce::SHA256> getContentHashes (const jam::Array<StagedFile>& stagedFiles)
+static jam::Array<jam::String> getContentHashes (const jam::Array<StagedFile>& stagedFiles)
 {
     static constexpr size_t parallelHashSize { 256 * 1024 };
     const int fileCount { stagedFiles.size() };
     const int hashCount { fileCount * hashesPerFile };
-    jam::Array<juce::SHA256> hashes;
+    jam::Array<jam::String> hashes;
     hashes.resize (hashCount);
     size_t byteCount { 0 };
 
@@ -57,7 +57,7 @@ static jam::Array<juce::SHA256> getContentHashes (const jam::Array<StagedFile>& 
         const auto& stagedFile { stagedFiles.at (fileIndex) };
         const std::string_view contents { index % hashesPerFile == 0 ? stagedFile.getOriginalBytes()
                                                                      : stagedFile.getPlannedBytes() };
-        hashes.at (index) = juce::SHA256 (contents.data(), contents.size());
+        hashes.at (index) = jam::Codec::Sha256::hashHex (contents);
     } };
 
     if (byteCount >= parallelHashSize)
@@ -73,34 +73,34 @@ static jam::Array<juce::SHA256> getContentHashes (const jam::Array<StagedFile>& 
     return hashes;
 }
 
-static void appendStringMember (juce::OutputStream& json,
+static void appendStringMember (jam::OutputStream& json,
                                 std::string_view key,
                                 int index,
                                 std::string_view value)
 {
     jam::JsonWriter::appendKey (json, key, index);
-    jam::JsonWriter::appendString (json, value, juce::JSON::Encoding::utf8);
+    jam::JsonWriter::appendString (json, value, jam::JsonWriter::Encoding::utf8);
 }
 
-static void appendFolderEntries (juce::OutputStream& entries, const jam::Array<juce::File>& folders)
+static void appendFolderEntries (jam::OutputStream& entries, const jam::Array<jam::File>& folders)
 {
     for (int index { 0 }; index < folders.size(); ++index)
     {
         jam::JsonWriter::appendSeparator (entries, index);
-        jam::JsonWriter::appendString (entries, jam::Strings::getView (folders.at (index).getFullPathName()), juce::JSON::Encoding::utf8);
+        jam::JsonWriter::appendString (entries, jam::Strings::getView (folders.at (index).getFullPathName()), jam::JsonWriter::Encoding::utf8);
     }
 }
 
-static void appendFileEntries (juce::OutputStream& entries,
+static void appendFileEntries (jam::OutputStream& entries,
                                const jam::Array<StagedFile>& stagedFiles,
-                               const jam::Array<juce::SHA256>& hashes)
+                               const jam::Array<jam::String>& hashes)
 {
     for (int index { 0 }; index < stagedFiles.size(); ++index)
     {
         const int hashIndex { index * hashesPerFile };
         jam::JsonWriter::appendSeparator (entries, index);
         jam::JsonWriter::appendObject (entries,
-            [&stagedFiles, &hashes, index, hashIndex] (juce::OutputStream& entry)
+            [&stagedFiles, &hashes, index, hashIndex] (jam::OutputStream& entry)
             {
                 const auto& stagedFile { stagedFiles.at (index) };
                 const bool isExisting { stagedFile.isExisting() };
@@ -110,9 +110,9 @@ static void appendFileEntries (juce::OutputStream& entries,
                 jam::JsonWriter::appendBoolean (entry, isExisting);
 
                 if (isExisting)
-                    appendStringMember (entry, Id::preHash, 2, jam::Strings::getView (hashes.at (hashIndex).toHexString()));
+                    appendStringMember (entry, Id::preHash, 2, hashes.at (hashIndex));
 
-                appendStringMember (entry, Id::postHash, postHashMember, jam::Strings::getView (hashes.at (hashIndex + 1).toHexString()));
+                appendStringMember (entry, Id::postHash, postHashMember, hashes.at (hashIndex + 1));
                 jam::JsonWriter::appendKey (entry, Id::executable, postHashMember + 1);
                 jam::JsonWriter::appendBoolean (entry, stagedFile.isExecutable());
             });
@@ -169,12 +169,15 @@ static bool isExistingEntry (const jam::JsonDocument& doc,
 static bool isValidFileEntry (const jam::JsonDocument& doc,
                               const jam::Document::Element& filesElement,
                               const jam::Document::Token& entryToken,
-                              const juce::File& blobFile)
+                              const jam::File& blobFile)
 {
     if (entryToken.type != map::JsonTokenType::object)
         return false;
 
     const auto* entryElement { doc.getChildByToken (filesElement, entryToken) };
+
+    if (entryElement == nullptr)
+        return false;
 
     if (doc.contains (*entryElement, Id::existing) and doc.get (*entryElement, Id::existing).type != map::JsonTokenType::boolean)
         return false;
@@ -227,6 +230,10 @@ static bool isValidFoldersArray (const jam::JsonDocument& doc,
         return false;
 
     const auto* foldersElement { doc.getChildByToken (rootElement, foldersToken) };
+
+    if (foldersElement == nullptr)
+        return false;
+
     const auto& folderTokens { *foldersElement->get<jam::Document::Tokens> (Id::tokens) };
 
     for (int index { 0 }; index < folderTokens.size(); ++index)
@@ -258,7 +265,7 @@ static bool isValidTransactionDocument (const jam::JsonDocument& doc,
     return isValidFoldersArray (doc, *rootElement) and isValidFilesArray (doc, *rootElement, transactionId);
 }
 
-static std::pair<juce::Result, std::unique_ptr<jam::JsonDocument>> getCorruptResult (std::string_view transactionId)
+static std::pair<jam::Result, std::unique_ptr<jam::JsonDocument>> getCorruptResult (std::string_view transactionId)
 {
     const jam::String recordName { getRecordName (transactionId) };
     return { Stdio::fail (text::Diagnostics::failUndoCorrupt,
@@ -268,62 +275,62 @@ static std::pair<juce::Result, std::unique_ptr<jam::JsonDocument>> getCorruptRes
              nullptr };
 }
 
-static juce::File getApplicationDirectory()
+static jam::File getApplicationDirectory()
 {
     return jam::File::getUserApplicationDataDirectory().getChildFile (ProjectInfo::projectName);
 }
 
-static juce::File getDirectory()
+static jam::File getDirectory()
 {
     return getApplicationDirectory().getChildFile (Id::undoFolder.data());
 }
 
-static juce::File getPendingDirectory()
+static jam::File getPendingDirectory()
 {
     return getApplicationDirectory().getChildFile (Id::pendingFolder.data());
 }
 
-static juce::File getPendingFile (std::string_view transactionId)
+static jam::File getPendingFile (std::string_view transactionId)
 {
-    return getPendingDirectory().getChildFile (getRecordName (transactionId).toJuceString());
+    return getPendingDirectory().getChildFile (getRecordName (transactionId));
 }
 
-juce::File UndoCache::getBlobDirectory()
+jam::File UndoCache::getBlobDirectory()
 {
     return getApplicationDirectory().getChildFile (Id::blobFolder.data());
 }
 
-static juce::File getRecordFile (std::string_view transactionId)
+static jam::File getRecordFile (std::string_view transactionId)
 {
     const auto pendingFile { getPendingFile (transactionId) };
 
     if (pendingFile.getSize() > 0)
         return pendingFile;
 
-    return getDirectory().getChildFile (getRecordName (transactionId).toJuceString());
+    return getDirectory().getChildFile (getRecordName (transactionId));
 }
 
-juce::File UndoCache::getBlobFile (std::string_view transactionId, int index)
+jam::File UndoCache::getBlobFile (std::string_view transactionId, int index)
 {
     jam::String blobName;
     jam::String::appendBytes (blobName, transactionId);
     jam::Codec::Utf8::appendEncoded (blobName, Chars::dash);
     jam::String::appendDecimal (blobName, index);
     jam::String::appendBytes (blobName, Id::blobSuffix);
-    return getBlobDirectory().getChildFile (blobName.toJuceString());
+    return getBlobDirectory().getChildFile (blobName);
 }
 
-juce::Result UndoCache::publishTransaction (std::string_view transactionId)
+jam::Result UndoCache::publishTransaction (std::string_view transactionId)
 {
-    if (jam::File::moveFileTo (getPendingFile (transactionId), getDirectory().getChildFile (getRecordName (transactionId).toJuceString())))
-        return juce::Result::ok();
+    if (jam::File::moveFileTo (getPendingFile (transactionId), getDirectory().getChildFile (getRecordName (transactionId))))
+        return jam::Result::ok();
 
     return Stdio::fail (text::Diagnostics::failUndoPending, transactionId, text::Diagnostics::undoPending);
 }
 
-std::pair<juce::Result, bool> UndoCache::claimTransaction (std::string_view transactionId, bool isForce)
+std::pair<jam::Result, bool> UndoCache::claimTransaction (std::string_view transactionId, bool isForce)
 {
-    if (not jam::File::createDirectory (getPendingDirectory()))
+    if (not getPendingDirectory().createDirectory().wasOk())
         return { Writer::getWriteFailure (jam::Strings::getView (getPendingDirectory().getFullPathName()), text::Diagnostics::failOverwriteFailed), false };
 
     const auto pendingFile { getPendingFile (transactionId) };
@@ -334,20 +341,20 @@ std::pair<juce::Result, bool> UndoCache::claimTransaction (std::string_view tran
 
     if (*isCreated)
     {
-        if (jam::File::moveFileTo (getDirectory().getChildFile (getRecordName (transactionId).toJuceString()), pendingFile))
-            return { juce::Result::ok(), true };
+        if (jam::File::moveFileTo (getDirectory().getChildFile (getRecordName (transactionId)), pendingFile))
+            return { jam::Result::ok(), true };
 
-        juce::ignoreUnused (jam::File::deleteFile (pendingFile));
+        jam::ignoreUnused (pendingFile.deleteFile());
         return { Stdio::fail (text::Diagnostics::failUndoUnknown, transactionId), false };
     }
 
     if (isForce)
-        return { juce::Result::ok(), false };
+        return { jam::Result::ok(), false };
 
     return { Stdio::fail (text::Diagnostics::failUndoPending, transactionId, text::Diagnostics::undoPending), false };
 }
 
-static std::pair<juce::Result, jam::String> addPendingFile (std::string_view compactPrefix,
+static std::pair<jam::Result, jam::String> addPendingFile (std::string_view compactPrefix,
                                                             int64_t firstSuffix)
 {
     static constexpr size_t suffixHexLength { 6 };
@@ -370,32 +377,38 @@ static std::pair<juce::Result, jam::String> addPendingFile (std::string_view com
 
         if (*isCreated)
         {
-            if (not getDirectory().getChildFile (getRecordName (txId).toJuceString()).exists())
-                return { juce::Result::ok(), txId };
+            if (not getDirectory().getChildFile (getRecordName (txId)).exists())
+                return { jam::Result::ok(), txId };
 
-            juce::ignoreUnused (jam::File::deleteFile (pendingFile));
+            jam::ignoreUnused (pendingFile.deleteFile());
         }
     }
 }
 
-std::pair<juce::Result, jam::String> UndoCache::addTransaction (std::string_view commandName,
+std::pair<jam::Result, jam::String> UndoCache::addTransaction (std::string_view commandName,
                                                                 const jam::Array<StagedFile>& stagedFiles,
-                                                                const jam::Array<juce::File>& folders)
+                                                                const jam::Array<jam::File>& folders)
 {
     static constexpr int64_t microsecondsPerSecond { 1000000 };
     static constexpr std::string_view dateSeparator { "-" };
     static constexpr std::string_view timeSeparator { ":" };
 
-    if (not jam::File::createDirectory (getDirectory())
-        or not jam::File::createDirectory (getPendingDirectory())
-        or not jam::File::createDirectory (getBlobDirectory()))
+    if (not getDirectory().createDirectory().wasOk()
+        or not getPendingDirectory().createDirectory().wasOk()
+        or not getBlobDirectory().createDirectory().wasOk())
         return { Writer::getWriteFailure (jam::Strings::getView (getApplicationDirectory().getFullPathName()), text::Diagnostics::failOverwriteFailed), {} };
 
     const auto now { std::chrono::system_clock::now() };
     const int64_t microseconds { std::chrono::duration_cast<std::chrono::microseconds> (now.time_since_epoch()).count() };
     const auto seconds { microseconds / microsecondsPerSecond };
     const std::time_t time { static_cast<std::time_t> (seconds) };
-    const std::tm utc { *std::gmtime (&time) };
+    std::tm utc {};
+#if JAM_WINDOWS
+    [[maybe_unused]] const bool hasUtc { gmtime_s (&utc, &time) == 0 };
+#else
+    [[maybe_unused]] const bool hasUtc { gmtime_r (&time, &utc) != nullptr };
+#endif
+    EXPECT (hasUtc);
     jam::String compactPrefix { getUtcText (utc, {}, {}) };
     jam::Codec::Utf8::appendEncoded (compactPrefix, Chars::dash);
     jam::String timestamp { getUtcText (utc, dateSeparator, timeSeparator) };
@@ -406,8 +419,8 @@ std::pair<juce::Result, jam::String> UndoCache::addTransaction (std::string_view
         return { addStatus, {} };
 
     const int fileCount { stagedFiles.size() };
-    jam::Array<juce::Result> statuses;
-    statuses.insertMultiple (0, juce::Result::ok(), fileCount + 1);
+    jam::Array<jam::Result> statuses;
+    statuses.insertMultiple (0, jam::Result::ok(), fileCount + 1);
 
     Jobs::run (fileCount + 1, [&statuses, &transactionId = addedId, &timestamp, &commandName, &folders, &stagedFiles, fileCount] (int index)
     {
@@ -415,19 +428,19 @@ std::pair<juce::Result, jam::String> UndoCache::addTransaction (std::string_view
         {
             const auto pendingFile { getPendingFile (transactionId) };
             const auto hashes (getContentHashes (stagedFiles));
-            auto recordStatus { Writer::toNewFile (pendingFile, [&stagedFiles, &hashes, &folders, &timestamp, &commandName] (juce::OutputStream& json)
+            auto recordStatus { Writer::toNewFile (pendingFile, [&stagedFiles, &hashes, &folders, &timestamp, &commandName] (jam::OutputStream& json)
             {
-                jam::JsonWriter::appendObject (json, [&stagedFiles, &hashes, &folders, &timestamp, &commandName] (juce::OutputStream& members)
+                jam::JsonWriter::appendObject (json, [&stagedFiles, &hashes, &folders, &timestamp, &commandName] (jam::OutputStream& members)
                 {
                     appendStringMember (members, Id::timestamp, 0, timestamp);
                     appendStringMember (members, Id::transactionCommand, 1, commandName);
                     jam::JsonWriter::appendKey (members, Id::folders, 2);
-                    jam::JsonWriter::appendArray (members, [&folders] (juce::OutputStream& entries)
+                    jam::JsonWriter::appendArray (members, [&folders] (jam::OutputStream& entries)
                     {
                         appendFolderEntries (entries, folders);
                     });
                     jam::JsonWriter::appendKey (members, Id::files, 3);
-                    jam::JsonWriter::appendArray (members, [&stagedFiles, &hashes] (juce::OutputStream& entries)
+                    jam::JsonWriter::appendArray (members, [&stagedFiles, &hashes] (jam::OutputStream& entries)
                     {
                         appendFileEntries (entries, stagedFiles, hashes);
                     });
@@ -452,16 +465,16 @@ std::pair<juce::Result, jam::String> UndoCache::addTransaction (std::string_view
     if (firstFailure.failed())
     {
         for (int blobIndex { 0 }; blobIndex < fileCount; ++blobIndex)
-            juce::ignoreUnused (jam::File::deleteFile (getBlobFile (addedId, blobIndex)));
+            jam::ignoreUnused (getBlobFile (addedId, blobIndex).deleteFile());
 
         removeTransaction (addedId);
         return { firstFailure, {} };
     }
 
-    return { juce::Result::ok(), addedId };
+    return { jam::Result::ok(), addedId };
 }
 
-void UndoCache::applyToTransactions (const std::function<void (std::string_view, const juce::Result&, const jam::JsonDocument*)>& function)
+void UndoCache::applyToTransactions (const std::function<void (std::string_view, const jam::Result&, const jam::JsonDocument*)>& function)
 {
     const auto publishedIds (getSortedIds (getDirectory()));
     auto ids (getSortedIds (getPendingDirectory()));
@@ -474,12 +487,12 @@ void UndoCache::applyToTransactions (const std::function<void (std::string_view,
         const auto transactionId { ids.getView (index) };
         const auto [status, document] { getTransactionDocument (transactionId) };
 
-        if (status.wasOk() or getDirectory().getChildFile (getRecordName (transactionId).toJuceString()).existsAsFile())
+        if (status.wasOk() or getDirectory().getChildFile (getRecordName (transactionId)).existsAsFile())
             function (transactionId, status, document.get());
     }
 }
 
-std::pair<juce::Result, std::unique_ptr<jam::JsonDocument>> UndoCache::getTransactionDocument (std::string_view transactionId)
+std::pair<jam::Result, std::unique_ptr<jam::JsonDocument>> UndoCache::getTransactionDocument (std::string_view transactionId)
 {
     const auto recordFile { getRecordFile (transactionId) };
 
@@ -491,7 +504,7 @@ std::pair<juce::Result, std::unique_ptr<jam::JsonDocument>> UndoCache::getTransa
     if (doc == nullptr or not isValidTransactionDocument (*doc, transactionId))
         return getCorruptResult (transactionId);
 
-    return { juce::Result::ok(), std::move (doc) };
+    return { jam::Result::ok(), std::move (doc) };
 }
 
 static void removeBlobs (std::string_view transactionId)
@@ -505,13 +518,13 @@ static void removeBlobs (std::string_view transactionId)
     });
 
     for (int index { 0 }; index < blobNames.size(); ++index)
-        juce::ignoreUnused (jam::File::deleteFile (UndoCache::getBlobDirectory().getChildFile (jam::String { blobNames.getView (index) }.toJuceString())));
+        jam::ignoreUnused (UndoCache::getBlobDirectory().getChildFile (jam::String { blobNames.getView (index) }).deleteFile());
 }
 
 void UndoCache::removeTransaction (std::string_view transactionId)
 {
-    juce::ignoreUnused (jam::File::deleteFile (getPendingFile (transactionId)));
-    juce::ignoreUnused (jam::File::deleteFile (getDirectory().getChildFile (getRecordName (transactionId).toJuceString())));
+    jam::ignoreUnused (getPendingFile (transactionId).deleteFile());
+    jam::ignoreUnused (getDirectory().getChildFile (getRecordName (transactionId)).deleteFile());
     removeBlobs (transactionId);
 }
 
@@ -526,7 +539,7 @@ void UndoCache::removeOldestTransactions()
     {
         const auto transactionId { ids.getView (index) };
 
-        if (jam::File::deleteFile (directory.getChildFile (getRecordName (transactionId).toJuceString())))
+        if (directory.getChildFile (getRecordName (transactionId)).deleteFile())
             removeBlobs (transactionId);
     }
 }

@@ -1,59 +1,69 @@
-#include <JuceHeader.h>
+#include <jam.h>
 
-static bool writeFrame (const juce::File& frameFile, const std::function<void (juce::OutputStream&)>& writeBytes)
-{
-    frameFile.deleteFile();
-    juce::FileOutputStream stream { frameFile };
-
-    if (stream.openedOk())
-    {
-        writeBytes (stream);
-        stream.flush();
-        return stream.getStatus().wasOk();
-    }
-
-    return false;
-}
-
-static bool writeHelpFrame (const juce::File& frameFile, const jam::String& documentName)
+static bool writeHelpFrame (const jam::File& frameFile, const jam::String& documentName)
 {
     jam::TerminalPage page { { BinaryData::fetcher }, jam::Strings { files::styleSheet } };
     auto document { jam::MarkdownDocument::parse (BinaryData::getString (documentName), documentName) };
-    assert (document != nullptr);
+    EXPECT (document != nullptr);
     page.setDocument (std::move (*document));
-    return writeFrame (frameFile, [&page] (juce::OutputStream& stream)
-    {
-        page.writeToStream (stream);
-    });
+    jam::MemoryOutputStream frame {};
+    page.writeToStream (frame);
+    return frameFile.replaceWithText (frame.getView()).wasOk();
 }
 
-static bool writeEraseFrame (const juce::File& frameFile)
+static bool writeEraseFrame (const jam::File& frameFile)
 {
-    return writeFrame (frameFile, [] (juce::OutputStream& stream)
-    {
-        jam::TerminalEncoder::writeEraseScreen (stream);
-    });
+    jam::MemoryOutputStream frame {};
+    jam::TerminalEncoder::writeEraseScreen (frame);
+    return frameFile.replaceWithText (frame.getView()).wasOk();
 }
 
-int main (int argc, char* argv[])
+class Application : public jam::ApplicationBase
 {
-    static constexpr int folderIndex { 1 };
-    static constexpr int eraseFileIndex { 2 };
-    static constexpr int firstDocumentIndex { 3 };
-    static constexpr const char* frameExtension { ".frame" };
-    assert (argc > firstDocumentIndex);
+public:
+    Application() = default;
 
-    const juce::ScopedJuceInitialiser_GUI juceInitialiser;
-    const juce::File folder { juce::String::fromUTF8 (argv[folderIndex]) };
-    const juce::File eraseFile { folder.getChildFile (juce::String::fromUTF8 (argv[eraseFileIndex])) };
-    bool isWritten { writeEraseFrame (eraseFile) };
-
-    for (int index { firstDocumentIndex }; index < argc; ++index)
+    const jam::String getApplicationName() override
     {
-        const jam::String documentName { argv[index] };
-        const auto frameFile { folder.getChildFile (documentName.toJuceString()).withFileExtension (frameExtension) };
-        isWritten = writeHelpFrame (frameFile, documentName) and isWritten;
+        return jam::String { ProjectInfo::projectName };
     }
 
-    return isWritten ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+    const jam::String getApplicationVersion() override
+    {
+        return jam::String { ProjectInfo::versionString };
+    }
+
+    void initialise (const jam::String&) override
+    {
+        static constexpr int folderIndex { 0 };
+        static constexpr int eraseFileIndex { 1 };
+        static constexpr int firstDocumentIndex { 2 };
+        static constexpr std::string_view frameExtension { ".frame" };
+
+        const auto arguments (getCommandLineParameterArray());
+        EXPECT (arguments.size() > firstDocumentIndex);
+
+        const jam::File folder { arguments.at (folderIndex) };
+        const jam::File eraseFile { folder.getChildFile (arguments.at (eraseFileIndex)) };
+        bool isWritten { writeEraseFrame (eraseFile) };
+
+        for (int index { firstDocumentIndex }; index < arguments.size(); ++index)
+        {
+            const auto& documentName { arguments.at (index) };
+            const auto frameFile { folder.getChildFile (documentName).withFileExtension (frameExtension) };
+            isWritten = writeHelpFrame (frameFile, documentName) and isWritten;
+        }
+
+        setApplicationReturnValue (isWritten ? EXIT_SUCCESS : EXIT_FAILURE);
+        quit();
+    }
+
+    void shutdown() override
+    {
+    }
+
+private:
+    JAM_DECLARE_NON_COPYABLE (Application)
+};
+
+START_JAM_APPLICATION (Application)

@@ -5,7 +5,7 @@
 +==================+===================================+
 | @code            | ../../jam/cast/code.cast          |
 | @modules         | ../../jam/modules.md              |
-| @juce            | ../../jam/cast/juce.cast          |
+| @jam             | ../../jam/cast/jam.cast           |
 | @cmake           | cmake.cast                        |
 | @installer       | installer.cast                    |
 | @project-info    | ../project-info.md                |
@@ -70,117 +70,142 @@
 
 ## output
 
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-| list                                          | separator                 | structure                                     | file             |
-+===============================================+===========================+===============================================+==================+
-| - [list]: @project-info:cmake                 | - [list]: @semicolon      | @cmake:cmake                                  | @CMakeLists      |
-| - [list]: @project-info:project info          |                           |                                               |                  |
-| - [list]: @signing:signing                    |                           |                                               |                  |
-| - [list]: @project-info:release:stage=        | - [list]: @semicolon      | - [list]: @cmake:mac                          |                  |
-| - [list]: @project-info:release:stage=linker  | - [list]: @semicolon      | - [list]: @cmake:mac                          |                  |
-| - [list]: @project-info:debug:stage=          | - [list]: @semicolon      | - [list]: @cmake:mac                          |                  |
-| - [list]: @project-info:release:stage=        | - [list]: @semicolon      | - [list]: @cmake:win                          |                  |
-| - [list]: @project-info:release:stage=linker  | - [list]: @semicolon      | - [list]: @cmake:win                          |                  |
-| - [list]: @project-info:debug:stage=          | - [list]: @semicolon      | - [list]: @cmake:win                          |                  |
-| - [list]: @project-info:release:stage=        | - [list]: @semicolon      | - [list]: @cmake:mac                          |                  |
-| - [list]: @project-info:release:stage=linker  | - [list]: @semicolon      | - [list]: @cmake:win                          |                  |
-| - [list]: @project-info:debug:stage=          | - [list]: @semicolon      | - [list]: @cmake:mac                          |                  |
-| - [list]: @project-info:user module           |                           | - [list]: @cmake:module                       |                  |
-| - [list]: @project-info:program user module   |                           | - [list]: @cmake:module                       |                  |
-| - [list]: @project-info:source glob           |                           | - [list]: @cmake:glob-pattern                 |                  |
-| - [list]: @project-info:macro                 |                           | - [list]: @cmake:value                        |                  |
-| - [list]: @project-info:include               |                           | - [list]: @cmake:value                        |                  |
-| - [list]: @project-info:juce module           |                           | - [list]: @cmake:value                        |                  |
-| - [list]: @project-info:user module           |                           | - [list]: @cmake:link                         |                  |
-| - [list]: @project-info:library               |                           | - [list]: @cmake:value                        |                  |
-| - [list]: @project-info:program module        |                           | - [list]: @cmake:value                        |                  |
-| - [list]: @project-info:binary                |                           | - [list]: @cmake:value                        |                  |
-| - [list]: @project-info:pack                  |                           | - [list]: @cmake:pack-value                   |                  |
-|                                               |                           | - strip: @cmake:strip                         |                  |
-|                                               |                           | - codesign: @cmake:codesign                   |                  |
-|                                               |                           | - notarize: @cmake:notarize                   |                  |
-|                                               |                           | - install-directory: @cmake:install-directory |                  |
-|                                               |                           | - install-copy: @cmake:install-copy           |                  |
-|                                               |                           | - install-rename: @cmake:install-rename       |                  |
-|                                               |                           | - postinstall: @cmake:postinstall             |                  |
-|                                               |                           | - xattr: @cmake:xattr                         |                  |
-|                                               |                           | - verify: @cmake:verify                       |                  |
-|                                               |                           | - pkg-staging: @cmake:pkg-staging             |                  |
-|                                               |                           | - pkgbuild: @cmake:pkgbuild                   |                  |
-|                                               |                           | - productbuild: @cmake:productbuild           |                  |
-|                                               |                           | - productsign: @cmake:productsign             |                  |
-|                                               |                           | - makensis: @cmake:makensis                   |                  |
-|                                               |                           | - staple: @cmake:staple                       |                  |
-|                                               |                           | - patched-juce: @juce:patched-juce            |                  |
-| - [list]: @modules:patch                      |                           | - [list]: @juce:patch                         |                  |
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-| > - [list]: @signing:signing:type=entitlement |                           | @code:[xml]entitlements                       | @Entitlements    |
-|                                               |                           | > - [list]: @code:entitlement                 |                  |
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-| > - [list]: @project-info:project info        |                           | @code:namespace                               | @ProjectInfo     |
-|                                               |                           | - macro: #pragma once                         |                  |
-|                                               |                           | - name: ProjectInfo                           |                  |
-|                                               |                           | - [description]: @headers:brief               |                  |
-|                                               |                           | > - [list]: @code:constant                    |                  |
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-| - [list]: @project-info:cmake                 |                           | @installer:distribution                       | @Distribution    |
-| - [list]: @project-info:project info          |                           |                                               |                  |
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-| - [list]: @project-info:project info          |                           | @installer:installer                          | @Installer       |
-| - [list]: @project-info:cmake                 |                           |                                               |                  |
-| - [list]: @signing:signing                    |                           |                                               |                  |
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-| - [list]: @project-info:cmake                 |                           | @cmake:gh                                     | @Gh              |
-| - [list]: @project-info:project info          |                           | - [list]: @cmake:pack-value                   |                  |
-| - [list]: @project-info:pack                  |                           |                                               |                  |
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-| - [list]: @project-info:cmake                 |                           | @installer:[no-banner]release                 | @Release         |
-| - [list]: @project-info:release notes         |                           | - [list]: @installer:note                     |                  |
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-| > - [list]: @identifiers:constants            |                           | @code:namespace                               | @Identifiers     |
-|                                               |                           | - name: Id                                    |                  |
-|                                               |                           | > - [list]: @code:constant                    |                  |
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-|                                               |                           | @source:source                                | @GeneratedSource |
-|                                               |                           | - file: Generated.h                           |                  |
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-| > - [list]: @text:diagnostics                 |                           | @code:namespace                               | @Text            |
-|                                               |                           | - macro: #pragma once                         |                  |
-|                                               |                           | - name: text                                  |                  |
-|                                               |                           | - [description]: @headers:brief               |                  |
-|                                               |                           |                                               |                  |
-|                                               |                           | @code:struct                                  |                  |
-|                                               |                           | - name: Diagnostics                           |                  |
-|                                               |                           | > - [list]: @code:char                        |                  |
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-| > - [list]: @text:formats                     |                           | @code:namespace                               | @Text            |
-|                                               |                           | - macro: #pragma once                         |                  |
-|                                               |                           | - name: text                                  |                  |
-|                                               |                           | - [description]: @headers:brief               |                  |
-|                                               |                           |                                               |                  |
-|                                               |                           | @code:struct                                  |                  |
-|                                               |                           | - name: Formats                               |                  |
-|                                               |                           | > - [list]: @code:char                        |                  |
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-| - [list]: @binaryFiles:files                  |                           | @code:namespace                               | @Files           |
-|                                               |                           | - macro: #pragma once                         |                  |
-|                                               |                           | - name: files                                 |                  |
-|                                               |                           | - [description]: @headers:brief               |                  |
-|                                               |                           | - [list]: @code:constant                      |                  |
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
-| > - [list]: @banner:banner                    | - [list]: @code:linebreak | @code:namespace                               | @HashMaps        |
-|                                               |                           | - macro: #pragma once                         |                  |
-|                                               |                           | - name: map                                   |                  |
-|                                               |                           | - [description]: @headers:brief               |                  |
-|                                               |                           |                                               |                  |
-|                                               |                           | @code:lookup-table                            |                  |
-|                                               |                           | - type: @bannerRows                           |                  |
-|                                               |                           | - name: banner                                |                  |
-|                                               |                           | > - [list]: @code:value-entry                 |                  |
-+-----------------------------------------------+---------------------------+-----------------------------------------------+------------------+
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
+| list                                          | separator                 | structure                                 | file             |
++===============================================+===========================+===========================================+==================+
+| - [list]: @project-info:cmake                 | - [list]: @semicolon      | @cmake:cmake                              | @CMakeLists      |
+| - [list]: @project-info:project info          |                           |                                           |                  |
+| - [list]: @signing:signing                    |                           |                                           |                  |
+| - [list]: @modules:framework                  |                           |                                           |                  |
+| - [list]: @project-info:release:stage=        | - [list]: @semicolon      | - [list]: @cmake:mac                      |                  |
+| - [list]: @project-info:release:stage=linker  | - [list]: @semicolon      | - [list]: @cmake:mac                      |                  |
+| - [list]: @project-info:debug:stage=          | - [list]: @semicolon      | - [list]: @cmake:mac                      |                  |
+| - [list]: @project-info:release:stage=        | - [list]: @semicolon      | - [list]: @cmake:win                      |                  |
+| - [list]: @project-info:release:stage=linker  | - [list]: @semicolon      | - [list]: @cmake:win                      |                  |
+| - [list]: @project-info:debug:stage=          | - [list]: @semicolon      | - [list]: @cmake:win                      |                  |
+| - [list]: @project-info:release:stage=        | - [list]: @semicolon      | - [list]: @cmake:clangCl                  |                  |
+| - [list]: @project-info:release:stage=linker  | - [list]: @semicolon      | - [list]: @cmake:win                      |                  |
+| - [list]: @project-info:debug:stage=          | - [list]: @semicolon      | - [list]: @cmake:clangCl                  |                  |
+| - [list]: @project-info:modules               |                           | - [list]: @jam:module                     |                  |
+| - [list]: @project-info:help modules          |                           | - [list]: @jam:module                     |                  |
+| - [list]: @project-info:modules               |                           | - [list]: @jam:module-link                |                  |
+| - [list]: @project-info:help modules          |                           | - [list]: @jam:module-link                |                  |
+| - [list]: @project-info:source glob           |                           | - [list]: @cmake:glob-pattern             |                  |
+| - [list]: @project-info:macro                 |                           | - [list]: @cmake:value                    |                  |
+| - [list]: @project-info:include               |                           | - [list]: @cmake:value                    |                  |
+| - [list]: @project-info:modules               |                           | - [list]: @cmake:link                     |                  |
+| - [list]: @project-info:help modules          |                           | - [list]: @cmake:link                     |                  |
+| - [list]: @project-info:modules               |                           | - [list]: @cmake:link                     |                  |
+| - [list]: @project-info:library               |                           | - [list]: @cmake:value                    |                  |
+| - [list]: @modules:source flag                |                           | - [list]: @jam:source-flag                |                  |
+| - [list]: @project-info:help                  |                           | - [list]: @cmake:value                    |                  |
+| - [list]: @project-info:binary                |                           | - [list]: @cmake:value                    |                  |
+| - [list]: @project-info:pack                  |                           | - [list]: @cmake:pack-value               |                  |
+|                                               |                           | - strip: @cmake:strip                     |                  |
+|                                               |                           | - codesign: @cmake:codesign               |                  |
+|                                               |                           | - notarize: @cmake:notarize               |                  |
+|                                               |                           | - install: @jam:install                   |                  |
+|                                               |                           | - postinstall: @cmake:postinstall         |                  |
+|                                               |                           | - xattr: @cmake:xattr                     |                  |
+|                                               |                           | - verify: @cmake:verify                   |                  |
+|                                               |                           | - pkg-staging: @cmake:pkg-staging         |                  |
+|                                               |                           | - pkgbuild: @cmake:pkgbuild               |                  |
+|                                               |                           | - productbuild: @cmake:productbuild       |                  |
+|                                               |                           | - productsign: @cmake:productsign         |                  |
+|                                               |                           | - makensis: @cmake:makensis               |                  |
+|                                               |                           | - staple: @cmake:staple                   |                  |
+|                                               |                           | - module-libraries: @jam:module-libraries |                  |
+| - [list]: @modules:library                    |                           | - [list]: @jam:module-library             |                  |
+|                                               |                           | - console-app: @jam:console-app           |                  |
+|                                               |                           | - app-header: @jam:framework-header       |                  |
+|                                               |                           | - target: ${PROJECT_NAME}                 |                  |
+| - [list]: @project-info:modules               |                           | - [list]: @cmake:link                     |                  |
+|                                               |                           | - help-frames: @jam:help-frames           |                  |
+|                                               |                           | - help-header: @jam:framework-header      |                  |
+|                                               |                           | - target: ${PROJECT_NAME}_HelpFrames      |                  |
+| - [list]: @project-info:modules               |                           | - [list]: @cmake:link                     |                  |
+| - [list]: @project-info:help modules          |                           | - [list]: @cmake:link                     |                  |
+|                                               |                           | - help-binary: @jam:binary-data           |                  |
+|                                               |                           | - target: ${PROJECT_NAME}_HelpDocuments   |                  |
+|                                               |                           | - namespace: BinaryData                   |                  |
+|                                               |                           | - header: BinaryData.h                    |                  |
+| > - [list]: @project-info:help binary         |                           | > - [list]: @cmake:value                  |                  |
+| > - [list]: @project-info:help binary         |                           | > - [list]: @cmake:value                  |                  |
+|                                               |                           |                                           |                  |
+|                                               |                           | - app-binary: @jam:binary-data            |                  |
+|                                               |                           | - target: ${PROJECT_NAME}_BinaryData      |                  |
+|                                               |                           | - namespace: BinaryData                   |                  |
+|                                               |                           | - header: BinaryData.h                    |                  |
+| > - [list]: @project-info:app binary          |                           | > - [list]: @cmake:value                  |                  |
+| > - [list]: @project-info:app binary          |                           | > - [list]: @cmake:value                  |                  |
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
+| > - [list]: @signing:signing:type=entitlement |                           | @code:[xml]entitlements                   | @Entitlements    |
+|                                               |                           | > - [list]: @code:entitlement             |                  |
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
+| > - [list]: @project-info:project info        |                           | @code:namespace                           | @ProjectInfo     |
+|                                               |                           | - macro: #pragma once                     |                  |
+|                                               |                           | - name: ProjectInfo                       |                  |
+|                                               |                           | - [description]: @headers:brief           |                  |
+|                                               |                           | > - [list]: @code:constant                |                  |
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
+| - [list]: @project-info:cmake                 |                           | @installer:distribution                   | @Distribution    |
+| - [list]: @project-info:project info          |                           |                                           |                  |
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
+| - [list]: @project-info:project info          |                           | @installer:installer                      | @Installer       |
+| - [list]: @project-info:cmake                 |                           |                                           |                  |
+| - [list]: @signing:signing                    |                           |                                           |                  |
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
+| - [list]: @project-info:cmake                 |                           | @cmake:gh                                 | @Gh              |
+| - [list]: @project-info:project info          |                           | - [list]: @cmake:pack-value               |                  |
+| - [list]: @project-info:pack                  |                           |                                           |                  |
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
+| - [list]: @project-info:cmake                 |                           | @installer:[no-banner]release             | @Release         |
+| - [list]: @project-info:release notes         |                           | - [list]: @installer:note                 |                  |
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
+| > - [list]: @identifiers:constants            |                           | @code:namespace                           | @Identifiers     |
+|                                               |                           | - name: Id                                |                  |
+|                                               |                           | > - [list]: @code:constant                |                  |
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
+|                                               |                           | @source:source                            | @GeneratedSource |
+|                                               |                           | - file: Generated.h                       |                  |
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
+| > - [list]: @text:diagnostics                 |                           | @code:namespace                           | @Text            |
+|                                               |                           | - macro: #pragma once                     |                  |
+|                                               |                           | - name: text                              |                  |
+|                                               |                           | - [description]: @headers:brief           |                  |
+|                                               |                           |                                           |                  |
+|                                               |                           | @code:struct                              |                  |
+|                                               |                           | - name: Diagnostics                       |                  |
+|                                               |                           | > - [list]: @code:char                    |                  |
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
+| > - [list]: @text:formats                     |                           | @code:namespace                           | @Text            |
+|                                               |                           | - macro: #pragma once                     |                  |
+|                                               |                           | - name: text                              |                  |
+|                                               |                           | - [description]: @headers:brief           |                  |
+|                                               |                           |                                           |                  |
+|                                               |                           | @code:struct                              |                  |
+|                                               |                           | - name: Formats                           |                  |
+|                                               |                           | > - [list]: @code:char                    |                  |
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
+| - [list]: @binaryFiles:files                  |                           | @code:namespace                           | @Files           |
+|                                               |                           | - macro: #pragma once                     |                  |
+|                                               |                           | - name: files                             |                  |
+|                                               |                           | - [description]: @headers:brief           |                  |
+|                                               |                           | - [list]: @code:constant                  |                  |
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
+| > - [list]: @banner:banner                    | - [list]: @code:linebreak | @code:namespace                           | @HashMaps        |
+|                                               |                           | - macro: #pragma once                     |                  |
+|                                               |                           | - name: map                               |                  |
+|                                               |                           | - [description]: @headers:brief           |                  |
+|                                               |                           |                                           |                  |
+|                                               |                           | @code:lookup-table                        |                  |
+|                                               |                           | - type: @bannerRows                       |                  |
+|                                               |                           | - name: banner                            |                  |
+|                                               |                           | > - [list]: @code:value-entry             |                  |
++-----------------------------------------------+---------------------------+-------------------------------------------+------------------+
 
 ## output index
 

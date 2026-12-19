@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 
 /** @brief Parses line range texts, and selects, joins, numbers, and marks the lines that a page shows. */
 class PageRanges
@@ -23,7 +23,7 @@ public:
      *
      *  @return Status result paired with the range. A text that does not parse gives a failure.
      */
-    static std::pair<juce::Result, juce::Range<int>> getLineRange (std::string_view rangeText, int lineCount);
+    static std::pair<jam::Result, jam::Range<int>> getLineRange (std::string_view rangeText, int lineCount);
 
     /** @brief Parses each range text, and returns the union of the ranges.
      *
@@ -34,7 +34,7 @@ public:
      *
      *  @return Status result paired with the merged ranges. The first failing text gives the failure, with no ranges.
      */
-    static std::pair<juce::Result, jam::Array<juce::Range<int>>> getRanges (juce::Span<const std::string_view> rangeTexts, int lineCount);
+    static std::pair<jam::Result, jam::Array<jam::Range<int>>> getRanges (jam::Span<const std::string_view> rangeTexts, int lineCount);
 
     /** @brief Sorts the ranges by start, drops the empty ones, and merges the ranges that touch or overlap.
      *
@@ -42,7 +42,7 @@ public:
      *
      *  @return The merged ranges, in ascending order.
      */
-    static jam::Array<juce::Range<int>> getUnion (jam::Array<juce::Range<int>> lineRanges);
+    static jam::Array<jam::Range<int>> getUnion (jam::Array<jam::Range<int>> lineRanges);
 
     /** @brief Tests whether a range starts after the end of the previous range.
      *
@@ -51,7 +51,7 @@ public:
      *
      *  @return True when the next range starts after the previous range ends.
      */
-    static bool isGapBetween (juce::Range<int> previousRange, juce::Range<int> nextRange) noexcept;
+    static bool isGapBetween (jam::Range<int> previousRange, jam::Range<int> nextRange) noexcept;
 
     /** @brief Returns the bytes of a line range, with the line endings.
      *
@@ -60,7 +60,7 @@ public:
      *
      *  @return A view of the bytes of the lines.
      */
-    static std::string_view getRangeBytes (std::string_view bytes, juce::Range<int> lineRange);
+    static std::string_view getRangeBytes (std::string_view bytes, jam::Range<int> lineRange);
 
     /** @brief Returns the bytes of several line ranges, joined in the order given.
      *
@@ -69,7 +69,7 @@ public:
      *
      *  @return The joined bytes.
      */
-    static jam::String getJoinedBytes (std::string_view bytes, const jam::Array<juce::Range<int>>& lineRanges);
+    static jam::String getJoinedBytes (std::string_view bytes, const jam::Array<jam::Range<int>>& lineRanges);
 
     /** @brief Returns the number shown for each line of a text: the original number, or the count of non-blank lines when numbering skips blank lines.
      *
@@ -99,7 +99,7 @@ public:
      *
      *  @return The merged ranges, in ascending order.
      */
-    static jam::Array<juce::Range<int>> getChangedRanges (const jam::Array<int>& shownChanges, int diffContext, int lineCount);
+    static jam::Array<jam::Range<int>> getChangedRanges (const jam::Array<int>& shownChanges, int diffContext, int lineCount);
 
 private:
     /** @brief Returns the number of each line index, from the original numbers, or the index plus one past their end.
@@ -146,5 +146,5 @@ private:
      *
      *  @return The range, clamped to the lines.
      */
-    static juce::Range<int> getContextRange (int lineNumber, int diffContext, int lineCount);
+    static jam::Range<int> getContextRange (int lineNumber, int diffContext, int lineCount);
 };

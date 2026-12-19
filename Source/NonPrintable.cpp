@@ -10,7 +10,6 @@ static constexpr unsigned char deleteByte { 0x7f };
 static constexpr unsigned char asciiLimit { 0x80 };
 static constexpr unsigned char asciiControlLimit { 0x20 };
 static constexpr unsigned char caretMask { 0x40 };
-static constexpr unsigned char hexRadix { 0x10 };
 static constexpr char caretPrefix { static_cast<char> (Chars::caret) };
 static constexpr char escapeCharacter { static_cast<char> (Chars::backslash) };
 static constexpr char byteEscapeMarker { static_cast<char> (Chars::lowerX) };
@@ -63,9 +62,9 @@ static constexpr std::array<std::pair<char32_t, char32_t>, 7> sanitizedRanges {{
 static void appendUnicodeControl (jam::String& output, unsigned char byte)
 {
     if (byte == deleteByte)
-        jam::Codec::Utf8::appendEncoded (output, static_cast<juce::juce_wchar> (deletePicture));
+        jam::Codec::Utf8::appendEncoded (output, static_cast<char32_t> (deletePicture));
     else
-        jam::Codec::Utf8::appendEncoded (output, static_cast<juce::juce_wchar> (controlPicturesStart + byte));
+        jam::Codec::Utf8::appendEncoded (output, static_cast<char32_t> (controlPicturesStart + byte));
 }
 
 static void appendCaretControl (jam::String& output, unsigned char byte)
@@ -102,7 +101,7 @@ static jam::Array<char32_t> getCodepoints (std::string_view sequence)
 {
     jam::Array<char32_t> codepoints;
     codepoints.resize (static_cast<int> (jam::Codec::Utf8::getCodepointCount (sequence)));
-    jam::Codec::Utf8::setDecoded (sequence, juce::Span<char32_t> { codepoints.data(), static_cast<size_t> (codepoints.size()) });
+    jam::Codec::Utf8::setDecoded (sequence, jam::Span<char32_t> { codepoints.data(), static_cast<size_t> (codepoints.size()) });
     return codepoints;
 }
 
@@ -132,7 +131,7 @@ static size_t findClassPosition (std::string_view bytes,
                                  const jam::simd::FingerprintMasks& highMasks)
 {
     const auto [position, classBits] { jam::simd::findFingerprint (bytes.data(), bytes.size(), cursor, lowMasks, highMasks, singleFingerprint) };
-    juce::ignoreUnused (classBits);
+    jam::ignoreUnused (classBits);
     return position;
 }
 
@@ -153,7 +152,7 @@ static size_t appendVisibleCodepoints (jam::String& output, std::string_view seq
     for (const auto codepoint : codepoints)
         appendCodepointEscape (output, codepoint);
 
-    return column + jam::Codec::Utf8::getCodepointCount (sequence);
+    return column + static_cast<size_t> (codepoints.size());
 }
 
 static size_t appendVisibleByte (jam::String& output, unsigned char byte, size_t column)
@@ -172,7 +171,7 @@ static bool isSanitizedCodepoint (char32_t codepoint)
 
 static void appendReplacement (jam::String& output)
 {
-    jam::Codec::Utf8::appendEncoded (output, static_cast<juce::juce_wchar> (replacementCodepoint));
+    jam::Codec::Utf8::appendEncoded (output, static_cast<char32_t> (replacementCodepoint));
 }
 
 static size_t appendSanitizedCodepoints (jam::String& output, std::string_view sequence, size_t column)
@@ -184,7 +183,7 @@ static size_t appendSanitizedCodepoints (jam::String& output, std::string_view s
         if (isSanitizedCodepoint (codepoint))
             appendReplacement (output);
         else
-            jam::Codec::Utf8::appendEncoded (output, static_cast<juce::juce_wchar> (codepoint));
+            jam::Codec::Utf8::appendEncoded (output, static_cast<char32_t> (codepoint));
     }
 
     return column;
@@ -386,7 +385,7 @@ static size_t appendStop (jam::String& output, char stopByte, size_t column, siz
 
 jam::String NonPrintable::getExpanded (std::string_view bytes, size_t tabWidth)
 {
-    jassert (tabWidth > 0);
+    EXPECT (tabWidth > 0);
     jam::String output;
     size_t cursor { 0 };
     size_t column { 0 };
@@ -471,14 +470,13 @@ jam::String NonPrintable::getLinesText (std::string_view bytes, const jam::Array
 
 bool NonPrintable::isUtf16 (std::string_view bytes)
 {
-    return bytes.size() >= sizeof (juce::CharPointer_UTF16::CharType) and (juce::CharPointer_UTF16::isByteOrderMarkLittleEndian (bytes.data()) or juce::CharPointer_UTF16::isByteOrderMarkBigEndian (bytes.data()));
+    return jam::Codec::Utf16::isByteOrderMarkLittleEndian (bytes) or jam::Codec::Utf16::isByteOrderMarkBigEndian (bytes);
 }
 
 jam::String NonPrintable::getDecoded (std::string_view bytes)
 {
-    jassert (isUtf16 (bytes));
-    const juce::String decoded { juce::String::createStringFromData (bytes.data(), static_cast<int> (bytes.size())) };
-    return jam::String { decoded };
+    EXPECT (isUtf16 (bytes));
+    return jam::String::createStringFromData (jam::Span<const uint8_t> { reinterpret_cast<const uint8_t*> (bytes.data()), bytes.size() });
 }
 
 void NonPrintable::appendByteEscape (jam::String& output, unsigned char byte)
@@ -486,7 +484,7 @@ void NonPrintable::appendByteEscape (jam::String& output, unsigned char byte)
     jam::String::appendByte (output, escapeCharacter);
     jam::String::appendByte (output, byteEscapeMarker);
 
-    if (byte < hexRadix)
+    if (byte < jam::Codec::Hex::radix)
         jam::String::appendByte (output, zeroChar);
 
     jam::Codec::Hex::appendEncoded (output, byte);

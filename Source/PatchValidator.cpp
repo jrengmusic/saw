@@ -61,7 +61,7 @@ static bool hasEarlierKey (const jam::JsonDocument& document,
 
 static bool hasOnlyAllowedKeys (const jam::JsonDocument& document,
                                 const jam::Document::Element& object,
-                                juce::Span<const std::string_view> allowedKeys)
+                                jam::Span<const std::string_view> allowedKeys)
 {
     const auto& tokens { *object.get<jam::Document::Tokens> (Id::tokens) };
 
@@ -108,7 +108,7 @@ static bool hasValidOptionalHash (const jam::JsonDocument& document,
 
 static bool hasValidBaseFields (const jam::JsonDocument& document,
                                 const jam::Document::Element& object,
-                                juce::Span<const std::string_view> allowedKeys)
+                                jam::Span<const std::string_view> allowedKeys)
 {
     return hasOnlyAllowedKeys (document, object, allowedKeys)
            and hasValidString (document, object, jam::Strings::getView (Id::file), false)
@@ -267,7 +267,7 @@ static jam::String getEntryFailure (const jam::JsonDocument& document,
     return {};
 }
 
-static juce::Result isValidPatchSchema (const jam::String&, const jam::Document& document)
+static jam::Result isValidPatchSchema (const jam::String&, const jam::Document& document)
 {
     const auto& jsonDocument { static_cast<const jam::JsonDocument&> (document) };
     const auto& rootTokens { *document.getRoot()->get<jam::Document::Tokens> (Id::tokens) };
@@ -292,12 +292,12 @@ static juce::Result isValidPatchSchema (const jam::String&, const jam::Document&
     return jam::Document::Validator::getFailures (failures);
 }
 
-juce::Range<int> PatchValidator::getEntryLineRange (const jam::JsonDocument& document,
+jam::Range<int> PatchValidator::getEntryLineRange (const jam::JsonDocument& document,
                                                     const jam::Document::Element& object)
 {
-    if (document.contains (object, jam::Strings::getView (Id::line.toString())))
+    if (document.contains (object, jam::Strings::getView (Id::line)))
     {
-        const int line { getIntMember (document, object, jam::Strings::getView (Id::line.toString())) };
+        const int line { getIntMember (document, object, jam::Strings::getView (Id::line)) };
         return { line, line + 1 };
     }
 
@@ -311,7 +311,7 @@ static std::pair<bool, int> getColumnSpanBounds (const jam::Identifier&,
                                                  const jam::Document::Element& object,
                                                  const TextDocument& targetDocument)
 {
-    const int line { PatchValidator::getIntMember (document, object, jam::Strings::getView (Id::line.toString())) };
+    const int line { PatchValidator::getIntMember (document, object, jam::Strings::getView (Id::line)) };
     const int endCol { PatchValidator::getIntMember (document, object, Id::endCol) };
 
     if (line > targetDocument.getNumLines())
@@ -336,7 +336,7 @@ static std::pair<bool, int> getInsertBounds (const jam::Identifier& key,
                                              const jam::Document::Element& object,
                                              const TextDocument& targetDocument)
 {
-    const int line { PatchValidator::getIntMember (document, object, jam::Strings::getView (key.toString())) };
+    const int line { PatchValidator::getIntMember (document, object, jam::Strings::getView (key)) };
     return { line <= targetDocument.getNumLines(), line };
 }
 
@@ -357,7 +357,7 @@ static const jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity,
     return entryBounds;
 }
 
-static juce::Result getHashCheckResult (const jam::JsonDocument& document,
+static jam::Result getHashCheckResult (const jam::JsonDocument& document,
                                         const jam::Document::Element& object,
                                         const TextDocument& targetDocument,
                                         int hashLine)
@@ -365,10 +365,10 @@ static juce::Result getHashCheckResult (const jam::JsonDocument& document,
     if (document.contains (object, Id::lineHash))
         return targetDocument.getLineHashStatus (hashLine, document.getString (document.get (object, Id::lineHash)));
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
-static juce::Result getBoundsAndHashResult (const jam::JsonDocument& document,
+static jam::Result getBoundsAndHashResult (const jam::JsonDocument& document,
                                             const jam::Document::Element& arrayElement,
                                             const jam::Document::Tokens& entryTokens,
                                             const jam::Array<int>& entryIndices,
@@ -378,9 +378,9 @@ static juce::Result getBoundsAndHashResult (const jam::JsonDocument& document,
     {
         const int entryIndex { entryIndices.at (index) };
         const auto* entryElement { document.getChildByToken (arrayElement, entryTokens.at (entryIndex)) };
-        jassert (entryElement != nullptr);
+        EXPECT (entryElement != nullptr);
         const auto shapeKey { PatchValidator::getEntryShapeKey (document, *entryElement) };
-        jassert (not shapeKey.isNull());
+        EXPECT (not shapeKey.isNull());
         const auto [inBounds, hashLine] { getEntryBounds().get (shapeKey, document, *entryElement, targetDocument) };
 
         if (not inBounds)
@@ -395,7 +395,7 @@ static juce::Result getBoundsAndHashResult (const jam::JsonDocument& document,
             return hashResult;
     }
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
 static jam::Array<std::tuple<int, int, int>> getColumnSpans (const jam::JsonDocument& document,
@@ -410,7 +410,7 @@ static jam::Array<std::tuple<int, int, int>> getColumnSpans (const jam::JsonDocu
         const auto* entryElement { document.getChildByToken (arrayElement, entryTokens.at (entryIndices.at (index))) };
 
         if (document.contains (*entryElement, Id::startCol))
-            spans.add ({ PatchValidator::getIntMember (document, *entryElement, jam::Strings::getView (Id::line.toString())),
+            spans.add ({ PatchValidator::getIntMember (document, *entryElement, jam::Strings::getView (Id::line)),
                          PatchValidator::getIntMember (document, *entryElement, Id::startCol),
                          PatchValidator::getIntMember (document, *entryElement, Id::endCol) });
     }
@@ -419,12 +419,12 @@ static jam::Array<std::tuple<int, int, int>> getColumnSpans (const jam::JsonDocu
     return spans;
 }
 
-static jam::Array<juce::Range<int>> getLineRanges (const jam::JsonDocument& document,
-                                                   const jam::Document::Element& arrayElement,
-                                                   const jam::Document::Tokens& entryTokens,
-                                                   const jam::Array<int>& entryIndices)
+static jam::Array<jam::Range<int>> getLineRanges (const jam::JsonDocument& document,
+                                                  const jam::Document::Element& arrayElement,
+                                                  const jam::Document::Tokens& entryTokens,
+                                                  const jam::Array<int>& entryIndices)
 {
-    jam::Array<juce::Range<int>> ranges;
+    jam::Array<jam::Range<int>> ranges;
 
     for (int index { 0 }; index < entryIndices.size(); ++index)
     {
@@ -435,7 +435,7 @@ static jam::Array<juce::Range<int>> getLineRanges (const jam::JsonDocument& docu
     }
 
     std::sort (ranges.begin(), ranges.end(),
-        [] (const juce::Range<int>& leftRange, const juce::Range<int>& rightRange)
+        [] (const jam::Range<int>& leftRange, const jam::Range<int>& rightRange)
         {
             return leftRange.getStart() < rightRange.getStart();
         });
@@ -465,15 +465,15 @@ static jam::Array<int> getInsertLines (const jam::JsonDocument& document,
     return insertLines;
 }
 
-static juce::Result getConflictFailure (std::string_view displayPath, int conflictLine)
+static jam::Result getConflictFailure (std::string_view displayPath, int conflictLine)
 {
     return Stdio::fail (text::Diagnostics::failPatchConflict, displayPath, text::Diagnostics::atLine, conflictLine);
 }
 
-static bool isLineInRanges (const jam::Array<juce::Range<int>>& ranges, int line) noexcept
+static bool isLineInRanges (const jam::Array<jam::Range<int>>& ranges, int line) noexcept
 {
     const auto rangeEnd { std::upper_bound (ranges.begin(), ranges.end(), line,
-        [] (int value, const juce::Range<int>& range)
+        [] (int value, const jam::Range<int>& range)
         {
             return value < range.getStart();
         }) };
@@ -481,14 +481,14 @@ static bool isLineInRanges (const jam::Array<juce::Range<int>>& ranges, int line
     return rangeEnd != ranges.begin() and std::prev (rangeEnd)->contains (line);
 }
 
-static juce::Result getColumnSpanConflict (const jam::Array<std::tuple<int, int, int>>& columnSpans,
-                                           const jam::Array<juce::Range<int>>& lineRanges,
-                                           std::string_view displayPath)
+static jam::Result getColumnSpanConflict (const jam::Array<std::tuple<int, int, int>>& columnSpans,
+                                          const jam::Array<jam::Range<int>>& lineRanges,
+                                          std::string_view displayPath)
 {
     for (int index { 0 }; index < columnSpans.size(); ++index)
     {
         const auto& [line, startCol, endCol] { columnSpans.at (index) };
-        juce::ignoreUnused (startCol, endCol);
+        jam::ignoreUnused (startCol, endCol);
 
         if (isLineInRanges (lineRanges, line))
             return getConflictFailure (displayPath, line);
@@ -498,17 +498,17 @@ static juce::Result getColumnSpanConflict (const jam::Array<std::tuple<int, int,
     {
         const auto& [prevLine, prevStartCol, prevEndCol] { columnSpans.at (index - 1) };
         const auto& [currLine, currStartCol, currEndCol] { columnSpans.at (index) };
-        juce::ignoreUnused (currEndCol);
+        jam::ignoreUnused (currEndCol);
 
         if (prevLine == currLine and (prevEndCol > currStartCol or prevStartCol == currStartCol))
             return getConflictFailure (displayPath, currLine);
     }
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
-static juce::Result getLineRangeConflict (const jam::Array<juce::Range<int>>& lineRanges,
-                                          std::string_view displayPath)
+static jam::Result getLineRangeConflict (const jam::Array<jam::Range<int>>& lineRanges,
+                                         std::string_view displayPath)
 {
     for (int index { 1 }; index < lineRanges.size(); ++index)
     {
@@ -516,12 +516,12 @@ static juce::Result getLineRangeConflict (const jam::Array<juce::Range<int>>& li
             return getConflictFailure (displayPath, lineRanges.at (index).getStart());
     }
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
-static juce::Result getInsertConflict (const jam::Array<int>& insertLines,
-                                       const jam::Array<juce::Range<int>>& lineRanges,
-                                       std::string_view displayPath)
+static jam::Result getInsertConflict (const jam::Array<int>& insertLines,
+                                      const jam::Array<jam::Range<int>>& lineRanges,
+                                      std::string_view displayPath)
 {
     for (int index { 0 }; index < insertLines.size(); ++index)
         if (isLineInRanges (lineRanges, insertLines.at (index)))
@@ -531,7 +531,7 @@ static juce::Result getInsertConflict (const jam::Array<int>& insertLines,
         if (insertLines.at (index) == insertLines.at (index - 1))
             return getConflictFailure (displayPath, insertLines.at (index));
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
 void PatchValidator::addRules (Rules& rules)
@@ -553,13 +553,13 @@ const PatchValidator::Rules& PatchValidator::getRules() const
     return rules;
 }
 
-juce::Result PatchValidator::isValidForFile (const jam::JsonDocument& document,
-                                             const jam::Array<int>& entryIndices,
-                                             const TextDocument& targetDocument)
+jam::Result PatchValidator::isValidForFile (const jam::JsonDocument& document,
+                                            const jam::Array<int>& entryIndices,
+                                            const TextDocument& targetDocument)
 {
     const auto& rootToken { document.getValue() };
     const auto* arrayElement { document.getChildByToken (*document.getRoot(), rootToken) };
-    jassert (arrayElement != nullptr);
+    EXPECT (arrayElement != nullptr);
     const auto& entryTokens { *arrayElement->get<jam::Document::Tokens> (Id::tokens) };
     const auto boundsResult { getBoundsAndHashResult (document, *arrayElement, entryTokens, entryIndices, targetDocument) };
 

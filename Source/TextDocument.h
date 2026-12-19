@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Input.h"
 
 /** @brief The text of one file, of standard input, or of one piece of output, as a jam::Document.
@@ -37,7 +36,7 @@ public:
      *
      *  @return Status result paired with the loaded document, or failure with null.
      */
-    static std::pair<juce::Result, std::unique_ptr<TextDocument>> fromFile (const juce::File& file,
+    static std::pair<jam::Result, std::unique_ptr<TextDocument>> fromFile (const jam::File& file,
                                                                             std::string_view displayPath,
                                                                             size_t maxReadSize,
                                                                             bool isText);
@@ -50,7 +49,7 @@ public:
      *
      *  @return Status result paired with the text document, or failure with null.
      */
-    static std::pair<juce::Result, std::unique_ptr<TextDocument>> fromTextFile (const juce::File& file,
+    static std::pair<jam::Result, std::unique_ptr<TextDocument>> fromTextFile (const jam::File& file,
                                                                                 std::string_view displayPath,
                                                                                 size_t maxReadSize);
 
@@ -88,7 +87,7 @@ public:
      */
     static std::unique_ptr<TextDocument> fromView (std::string_view text, std::string_view displayPath);
 
-    /** @brief Creates a document that owns a juce::MemoryBlock, moved in without copying.
+    /** @brief Creates a document that owns a jam::MemoryBlock, moved in without copying.
      *
      *  The line index is not built, because the block is output only.
      *
@@ -97,7 +96,7 @@ public:
      *
      *  @return Newly constructed document.
      */
-    static std::unique_ptr<TextDocument> fromBlock (juce::MemoryBlock&& newBlock, std::string_view displayPath);
+    static std::unique_ptr<TextDocument> fromBlock (jam::MemoryBlock&& newBlock, std::string_view displayPath);
 
     /** @brief Creates a document that owns another TextDocument and views a subrange of its bytes.
      *
@@ -132,7 +131,7 @@ public:
      *
      *  @return Failure that reports not found when the file does not exist, otherwise unreadable.
      */
-    static juce::Result getReadFailure (const juce::File& file, std::string_view displayPath);
+    static jam::Result getReadFailure (const jam::File& file, std::string_view displayPath);
 
     /** @brief Builds the failure of a binary file that is read as text.
      *
@@ -140,7 +139,7 @@ public:
      *
      *  @return Failure that reports a binary file.
      */
-    static juce::Result getBinaryFailure (std::string_view displayPath);
+    static jam::Result getBinaryFailure (std::string_view displayPath);
 
     /** @brief Returns the status of a binary input.
      *
@@ -152,7 +151,7 @@ public:
      *
      *  @return The binary failure when the input is explicit, otherwise ok.
      */
-    static juce::Result getBinaryStatus (std::string_view displayPath, bool isExplicit);
+    static jam::Result getBinaryStatus (std::string_view displayPath, bool isExplicit);
 
     /** @brief Checks whether bytes are binary. A NUL byte is the test.
      *
@@ -173,7 +172,7 @@ public:
      *
      *  @return Ok when the bytes match, the read failure when the file cannot be read, or failure with the given text.
      */
-    static juce::Result getBytesStatus (const juce::File& file,
+    static jam::Result getBytesStatus (const jam::File& file,
                                         std::string_view displayPath,
                                         std::string_view expectedBytes,
                                         std::string_view failure);
@@ -188,7 +187,7 @@ public:
      *  @return Ok when the line exists and its hash equals expectedHash. Otherwise the hash mismatch failure,
      *          which names the display path, the line number, the expected hash, and the found hash.
      */
-    juce::Result getLineHashStatus (int lineNumber, std::string_view expectedHash) const;
+    jam::Result getLineHashStatus (int lineNumber, std::string_view expectedHash) const;
 
     /** @brief Opens a file as an Input, with a failure when the file cannot be read.
      *
@@ -198,13 +197,13 @@ public:
      *
      *  @return Status result paired with the Input, or failure with null.
      */
-    static std::pair<juce::Result, std::unique_ptr<Input>> getInput (const juce::File& file,
+    static std::pair<jam::Result, std::unique_ptr<Input>> getInput (const jam::File& file,
                                                                      std::string_view displayPath,
                                                                      size_t maxReadSize);
 
     /** @brief Opens a file as an Input, or reads the source when the file is the empty file.
      *
-     *  When the file is the empty juce::File, the source is read by Input::create with allLines, and displayPath is not used.
+     *  When the file is the empty jam::File, the source is read by Input::create with allLines, and displayPath is not used.
      *
      *  @param file        The file to open, or the empty file.
      *  @param displayPath Path string used in the read failure.
@@ -213,7 +212,7 @@ public:
      *
      *  @return Status result paired with the Input, or failure with null.
      */
-    static std::pair<juce::Result, std::unique_ptr<Input>> getInput (const juce::File& file,
+    static std::pair<jam::Result, std::unique_ptr<Input>> getInput (const jam::File& file,
                                                                      std::string_view displayPath,
                                                                      size_t maxReadSize,
                                                                      const Input::Source& source);
@@ -225,7 +224,7 @@ public:
      *
      *  @return Status result paired with the Input, or failure with null when standard input cannot be read. See Input::create.
      */
-    static std::pair<juce::Result, std::unique_ptr<Input>> getInput (const Input::Source& source, int numLines);
+    static std::pair<jam::Result, std::unique_ptr<Input>> getInput (const Input::Source& source, int numLines);
 
     /** @brief Returns one line of bytes without its line ending.
      *
@@ -271,7 +270,7 @@ public:
      *  @return The number of bytes that were read, from the start of bytes through the last line that was read.
      */
     template <typename Function>
-    static size_t applyToLines (std::string_view bytes, juce::Range<int> lineRange, const Function& function)
+    static size_t applyToLines (std::string_view bytes, jam::Range<int> lineRange, const Function& function)
     {
         size_t cursor { 0 };
         int lineNumber { 1 };
@@ -356,7 +355,7 @@ public:
      *
      *  @return View of the bytes of the lines in the range, including their line endings.
      */
-    std::string_view getLineBytes (juce::Range<int> lineRange) const;
+    std::string_view getLineBytes (jam::Range<int> lineRange) const;
 
     /** @brief Returns the line ending detected from the first line.
      *
@@ -409,7 +408,7 @@ private:
     std::unique_ptr<Input> input;
 
     /** @brief Owned memory block when constructed via fromBlock. */
-    juce::MemoryBlock block;
+    jam::MemoryBlock block;
 
     /** @brief Owned backing document when constructed via fromDocument. */
     std::unique_ptr<TextDocument> viewedDocument;

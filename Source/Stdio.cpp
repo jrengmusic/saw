@@ -43,7 +43,7 @@ static size_t getKeptLength (std::string_view bytes, size_t remainingBytes)
 std::tuple<Stdio::Output, size_t, int, int> Stdio::getLimitedOutput (Output output, size_t remainingBytesBefore, int printedLinesBefore)
 {
     auto& [exitCode, documents, failures, errorDocuments] { output };
-    juce::ignoreUnused (exitCode, failures, errorDocuments);
+    jam::ignoreUnused (exitCode, failures, errorDocuments);
     Documents limitedDocuments;
     size_t remainingBytes { remainingBytesBefore };
     int printedLines { printedLinesBefore };
@@ -68,7 +68,7 @@ std::tuple<Stdio::Output, size_t, int, int> Stdio::getLimitedOutput (Output outp
     return { std::move (output), remainingBytes, printedLines, omittedLines };
 }
 
-Stdio::Output Stdio::getOutput (int exitCode, Documents documents, jam::Array<juce::Result> failures, Documents errorDocuments)
+Stdio::Output Stdio::getOutput (int exitCode, Documents documents, jam::Array<jam::Result> failures, Documents errorDocuments)
 {
     return { exitCode, std::move (documents), std::move (failures), std::move (errorDocuments) };
 }
@@ -83,7 +83,7 @@ Stdio::Documents Stdio::getDocuments (jam::String&& text)
     return documents;
 }
 
-Stdio::Documents Stdio::getDocuments (juce::MemoryBlock&& block)
+Stdio::Documents Stdio::getDocuments (jam::MemoryBlock&& block)
 {
     Documents documents;
 
@@ -106,9 +106,9 @@ void Stdio::addDocuments (Documents& documents, Documents&& addedDocuments)
     }
 }
 
-Stdio::Output Stdio::getFailure (const juce::Result& status)
+Stdio::Output Stdio::getFailure (const jam::Result& status)
 {
-    jam::Array<juce::Result> failures;
+    jam::Array<jam::Result> failures;
     failures.add (status);
     return getOutput (exitError, {}, std::move (failures));
 }
@@ -123,17 +123,17 @@ void Stdio::appendPiece (jam::String& message, int piece)
     jam::String::appendDecimal (message, piece);
 }
 
-void Stdio::appendPiece (jam::String& message, juce::juce_wchar piece)
+void Stdio::appendPiece (jam::String& message, char32_t piece)
 {
     jam::Codec::Utf8::appendEncoded (message, piece);
 }
 
-void Stdio::appendPiece (jam::String& message, const juce::Result& piece)
+void Stdio::appendPiece (jam::String& message, const jam::Result& piece)
 {
     jam::String::appendBytes (message, jam::Strings::getView (piece.getErrorMessage()));
 }
 
-juce::Result Stdio::getFirstFailure (const jam::Array<juce::Result>& statuses)
+jam::Result Stdio::getFirstFailure (const jam::Array<jam::Result>& statuses)
 {
     for (int index { 0 }; index < statuses.size(); ++index)
     {
@@ -141,7 +141,7 @@ juce::Result Stdio::getFirstFailure (const jam::Array<juce::Result>& statuses)
             return statuses.at (index);
     }
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
 int Stdio::write (const Output& output)

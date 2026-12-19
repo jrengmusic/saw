@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "TextDocument.h"
 
 /** @brief Stores line-level edits, computes Myers diffs, and renders planned text or unified diffs.
@@ -26,7 +25,7 @@ public:
          *
          *  An empty range is a deletion.
          */
-        juce::Range<int> insertedRange;
+        jam::Range<int> insertedRange;
     };
 
     /** @brief Creates a diff with no changes. */
@@ -115,7 +114,7 @@ public:
      *
      *  @return The zero-based start, the number of lines, and nullopt for the text, which marks a deletion.
      */
-    static std::tuple<int, int, std::optional<std::string_view>> getDeletion (juce::Range<int> lineRange);
+    static std::tuple<int, int, std::optional<std::string_view>> getDeletion (jam::Range<int> lineRange);
 
     /** @brief Builds the change shape of a replacement, for the addChange callable of the callable constructor.
      *
@@ -127,7 +126,7 @@ public:
      *
      *  @return The zero-based start, the number of replaced lines, and the text as given.
      */
-    static std::tuple<int, int, std::optional<std::string_view>> getReplacement (juce::Range<int> lineRange, std::string_view text);
+    static std::tuple<int, int, std::optional<std::string_view>> getReplacement (jam::Range<int> lineRange, std::string_view text);
 
     /** @brief Builds the change shape of an insertion, for the addChange callable of the callable constructor.
      *
@@ -152,7 +151,7 @@ public:
 
     /** @brief Calls a function with the change shape of each change, in order.
      *
-     *  @tparam Function Callable accepting `(int start, int length, juce::Range<int> insertedRange)`.
+     *  @tparam Function Callable accepting `(int start, int length, jam::Range<int> insertedRange)`.
      *  @param function  The callable for each change.
      */
     template <typename Function>
@@ -278,7 +277,7 @@ private:
                          const TextDocument& original,
                          std::string_view plannedBytes,
                          int incompletePlannedLine,
-                         juce::Range<int> hunkRange,
+                         jam::Range<int> hunkRange,
                          int oldStart,
                          int oldEnd,
                          int newStart) const;
@@ -348,5 +347,5 @@ private:
      *  @param length        The number of original lines that the change replaces.
      *  @param insertedRange The range of inserted lines of the change.
      */
-    static void setChangeMarks (jam::Array<int>& lineChanges, int plannedBefore, int length, juce::Range<int> insertedRange);
+    static void setChangeMarks (jam::Array<int>& lineChanges, int plannedBefore, int length, jam::Range<int> insertedRange);
 };

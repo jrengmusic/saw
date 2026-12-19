@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Arguments.h"
 
 /** @brief The options of saw json, parsed one time from the arguments of the verb.
@@ -41,7 +40,7 @@ public:
      *
      *  @return The status of the parse of the arguments and of the integer options.
      */
-    const juce::Result& getStatus() const noexcept;
+    const jam::Result& getStatus() const noexcept;
 
     /** @brief True when the null-input option is given. */
     const bool isNullInput;
@@ -98,17 +97,22 @@ public:
     /** @brief The positionals of the jsonargs mode, which are the JSON arguments of the filter. */
     const jam::Array<std::string_view> jsonArguments;
     /** @brief The values of the library-path option, in the order given. */
-    const juce::Span<const std::string_view> libraryPaths;
+    const jam::Span<const std::string_view> libraryPaths;
     /** @brief The values of the named-argument option, in the order given. */
-    const juce::Span<const std::string_view> argNamedValues;
+    const jam::Span<const std::string_view> argNamedValues;
     /** @brief The values of the named JSON-argument option, in the order given. */
-    const juce::Span<const std::string_view> argJsonNamedValues;
+    const jam::Span<const std::string_view> argJsonNamedValues;
     /** @brief The values of the slurp-file option, in the order given. */
-    const juce::Span<const std::string_view> slurpFileNamedValues;
+    const jam::Span<const std::string_view> slurpFileNamedValues;
     /** @brief The values of the raw-file option, in the order given. */
-    const juce::Span<const std::string_view> rawFileNamedValues;
+    const jam::Span<const std::string_view> rawFileNamedValues;
 
 private:
+    JsonOptions (const Arguments& arguments,
+                 std::pair<jam::Result, int> indentParsed,
+                 std::pair<jam::Result, int> skipParsed,
+                 std::pair<jam::Result, int> takeParsed);
+
     /** @brief The first failure of the argument parse, of the indent option, of the skip option, or of the take option, or ok. */
-    const juce::Result status;
+    const jam::Result status;
 };

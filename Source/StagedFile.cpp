@@ -4,17 +4,17 @@
 #include "Writer.h"
 #include "generated/Generated.h"
 
-StagedFile::StagedFile (const juce::File& newTargetFile, std::unique_ptr<TextDocument> newOriginalDocument, LineDiff newDiff, int newBlobIndex)
+StagedFile::StagedFile (const jam::File& newTargetFile, std::unique_ptr<TextDocument> newOriginalDocument, LineDiff newDiff, int newBlobIndex)
     : targetFile (newTargetFile),
       originalDocument (std::move (newOriginalDocument)),
       plannedContent (std::move (newDiff)),
       executable (jam::File::isExecutable (newTargetFile)),
       blobIndex (newBlobIndex)
 {
-    assert (originalDocument != nullptr);
+    EXPECT (originalDocument != nullptr);
 }
 
-StagedFile::StagedFile (const juce::File& newTargetFile, std::unique_ptr<TextDocument> newOriginalDocument, std::unique_ptr<TextDocument> newPlannedDocument, bool newIsExecutable, bool newIsExisting, bool newIsPlannedExisting, int newBlobIndex)
+StagedFile::StagedFile (const jam::File& newTargetFile, std::unique_ptr<TextDocument> newOriginalDocument, std::unique_ptr<TextDocument> newPlannedDocument, bool newIsExecutable, bool newIsExisting, bool newIsPlannedExisting, int newBlobIndex)
     : targetFile (newTargetFile),
       originalDocument (std::move (newOriginalDocument)),
       plannedContent (std::move (newPlannedDocument)),
@@ -24,11 +24,11 @@ StagedFile::StagedFile (const juce::File& newTargetFile, std::unique_ptr<TextDoc
       blobIndex (newBlobIndex)
 {
     const auto* plannedDocument { std::get_if<std::unique_ptr<TextDocument>> (&plannedContent) };
-    assert (originalDocument != nullptr);
-    assert (plannedDocument != nullptr and *plannedDocument != nullptr);
+    EXPECT (originalDocument != nullptr);
+    EXPECT (plannedDocument != nullptr and *plannedDocument != nullptr);
 }
 
-const juce::File& StagedFile::getTargetFile() const noexcept
+const jam::File& StagedFile::getTargetFile() const noexcept
 {
     return targetFile;
 }
@@ -75,7 +75,7 @@ void StagedFile::appendUnifiedDiff (jam::String& output) const
     }
 }
 
-std::pair<juce::Result, bool> StagedFile::commit (std::string_view transactionId) const
+std::pair<jam::Result, bool> StagedFile::commit (std::string_view transactionId) const
 {
     const auto blobFile { UndoCache::getBlobFile (transactionId, blobIndex) };
 
@@ -93,7 +93,7 @@ std::pair<juce::Result, bool> StagedFile::commit (std::string_view transactionId
     return replace();
 }
 
-std::pair<juce::Result, bool> StagedFile::undo (std::string_view transactionId) const
+std::pair<jam::Result, bool> StagedFile::undo (std::string_view transactionId) const
 {
     if (not plannedExisting)
         return remove();
@@ -102,7 +102,7 @@ std::pair<juce::Result, bool> StagedFile::undo (std::string_view transactionId) 
     const bool isSwappable { existing
                              and jam::File::isSwappable (targetFile, blobFile)
                              and jam::File::setMetadata (blobFile, targetFile)
-                             and blobFile.setLastModificationTime (juce::Time::getCurrentTime()) };
+                             and blobFile.setLastModificationTime (jam::Time::getCurrentTime()) };
 
     if (isSwappable)
     {
@@ -113,7 +113,7 @@ std::pair<juce::Result, bool> StagedFile::undo (std::string_view transactionId) 
     return replace();
 }
 
-juce::Result StagedFile::restore (std::string_view transactionId) const
+jam::Result StagedFile::restore (std::string_view transactionId) const
 {
     if (not plannedExisting)
         return restoreRemoved();
@@ -125,16 +125,14 @@ juce::Result StagedFile::restore (std::string_view transactionId) const
         if (plannedStatus.failed())
             return plannedStatus;
 
-        return targetFile.deleteFile() ? juce::Result::ok() : Stdio::fail (text::Diagnostics::failOverwriteFailed);
+        return targetFile.deleteFile() ? jam::Result::ok() : Stdio::fail (text::Diagnostics::failOverwriteFailed);
     }
 
     return restoreReplaced (transactionId);
 }
 
-juce::Result StagedFile::restoreReplaced (std::string_view transactionId) const
+std::optional<jam::Result> StagedFile::restoreBySwap (const jam::File& blobFile) const
 {
-    const auto blobFile { UndoCache::getBlobFile (transactionId, blobIndex) };
-
     if (getBytesStatus (blobFile, getPlannedBytes()).failed())
     {
         const auto blobStatus { getBytesStatus (blobFile, getOriginalBytes()) };
@@ -156,6 +154,16 @@ juce::Result StagedFile::restoreReplaced (std::string_view transactionId) const
         }
     }
 
+    return std::nullopt;
+}
+
+jam::Result StagedFile::restoreReplaced (std::string_view transactionId) const
+{
+    const auto blobFile { UndoCache::getBlobFile (transactionId, blobIndex) };
+
+    if (const auto swapResult { restoreBySwap (blobFile) })
+        return *swapResult;
+
     const auto plannedStatus { getBytesStatus (targetFile, getPlannedBytes()) };
 
     if (plannedStatus.failed())
@@ -169,12 +177,12 @@ juce::Result StagedFile::restoreReplaced (std::string_view transactionId) const
     return getBytesStatus (targetFile, getOriginalBytes());
 }
 
-juce::Result StagedFile::getBytesStatus (const juce::File& file, std::string_view expectedBytes) const
+jam::Result StagedFile::getBytesStatus (const jam::File& file, std::string_view expectedBytes) const
 {
     return TextDocument::getBytesStatus (file, getDisplayPath(), expectedBytes, text::Diagnostics::failChecksumMismatch);
 }
 
-std::optional<std::pair<juce::Result, bool>> StagedFile::swap (const juce::File& blobFile) const
+std::optional<std::pair<jam::Result, bool>> StagedFile::swap (const jam::File& blobFile) const
 {
     if (jam::File::swapFiles (targetFile, blobFile))
     {
@@ -185,37 +193,42 @@ std::optional<std::pair<juce::Result, bool>> StagedFile::swap (const juce::File&
             const bool isSwappedBack { jam::File::swapFiles (targetFile, blobFile) };
 
             if (isSwappedBack and getBytesStatus (blobFile, getPlannedBytes()).wasOk())
-                return std::pair<juce::Result, bool> { preStatus, false };
+                return std::pair<jam::Result, bool> { preStatus, false };
 
             if (isSwappedBack)
                 jam::File::swapFiles (targetFile, blobFile);
 
-            return std::pair<juce::Result, bool> { preStatus, true };
+            return std::pair<jam::Result, bool> { preStatus, true };
         }
 
         const auto postStatus { getBytesStatus (targetFile, getPlannedBytes()) };
 
         if (postStatus.failed())
-            return std::pair<juce::Result, bool> { postStatus, true };
+            return std::pair<jam::Result, bool> { postStatus, true };
 
-        return std::pair<juce::Result, bool> { juce::Result::ok(), false };
+        return std::pair<jam::Result, bool> { jam::Result::ok(), false };
     }
 
     return std::nullopt;
 }
 
-std::pair<juce::Result, bool> StagedFile::replace() const
+jam::Result StagedFile::getReplacePreconditionStatus() const
 {
     if (existing)
-    {
-        const auto originalStatus { getBytesStatus (targetFile, getOriginalBytes()) };
+        return getBytesStatus (targetFile, getOriginalBytes());
 
-        if (originalStatus.failed())
-            return { originalStatus, false };
-    }
+    if (targetFile.exists())
+        return Stdio::fail (text::Diagnostics::failChecksumMismatch);
 
-    if (not existing and targetFile.exists())
-        return { Stdio::fail (text::Diagnostics::failChecksumMismatch), false };
+    return jam::Result::ok();
+}
+
+std::pair<jam::Result, bool> StagedFile::replace() const
+{
+    const auto preconditionStatus { getReplacePreconditionStatus() };
+
+    if (preconditionStatus.failed())
+        return { preconditionStatus, false };
 
     const auto writeStatus { Writer::toFile (targetFile, getPlannedBytes()) };
 
@@ -237,23 +250,23 @@ std::pair<juce::Result, bool> StagedFile::replace() const
     if (plannedStatus.failed())
         return { plannedStatus, true };
 
-    return { juce::Result::ok(), false };
+    return { jam::Result::ok(), false };
 }
 
-std::pair<juce::Result, bool> StagedFile::remove() const
+std::pair<jam::Result, bool> StagedFile::remove() const
 {
     const auto originalStatus { getBytesStatus (targetFile, getOriginalBytes()) };
 
     if (originalStatus.failed())
         return { originalStatus, false };
 
-    if (not jam::File::deleteFile (targetFile))
+    if (not targetFile.deleteFile())
         return { Stdio::fail (text::Diagnostics::failOverwriteFailed), false };
 
-    return { juce::Result::ok(), false };
+    return { jam::Result::ok(), false };
 }
 
-juce::Result StagedFile::restoreRemoved() const
+jam::Result StagedFile::restoreRemoved() const
 {
     if (targetFile.existsAsFile())
         return getBytesStatus (targetFile, getOriginalBytes());

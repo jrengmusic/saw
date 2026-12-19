@@ -46,6 +46,7 @@ Specify at most one mutating flag: `--delete`, `--replace`, `--insert-before`, o
 - **Insert range check:** `--insert-before` and `--insert-after` reject ranges such as `A:B` with exit `2`.
 - **Pure insertion count:** `--insert-before` or `--insert-after` counts as `1` edit.
 - **`--verify-hash` mismatch:** SAW fails before any write with exit `2`.
+- **Multi-file read mode:** When SAW reads more than one file, every emitted line starts with `<path>:` before any line-number or hash prefix. SAW writes `\n` after an unterminated final line when another file follows. Single-file read and stdin omit `<path>:`.
 
 ## Exit Codes and Errors
 

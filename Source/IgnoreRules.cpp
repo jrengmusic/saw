@@ -165,15 +165,15 @@ static jam::String getEntryValue (const TextDocument& document, std::string_view
     return foundValue;
 }
 
-static juce::File getXdgFile (std::string_view xdgHome,
-                              const juce::File& homeDir,
-                              std::string_view xdgRelativePath,
-                              std::string_view defaultRelativePath)
+static jam::File getXdgFile (std::string_view xdgHome,
+                             const jam::File& homeDir,
+                             std::string_view xdgRelativePath,
+                             std::string_view defaultRelativePath)
 {
     if (not xdgHome.empty())
-        return juce::File (jam::String { xdgHome }.toJuceString()).getChildFile (jam::String { xdgRelativePath }.toJuceString());
+        return jam::File { xdgHome }.getChildFile (xdgRelativePath);
 
-    return homeDir.getChildFile (jam::String { defaultRelativePath }.toJuceString());
+    return homeDir.getChildFile (defaultRelativePath);
 }
 
 static std::optional<std::string_view> getTrimmedPattern (std::string_view rawLine) noexcept
@@ -329,7 +329,7 @@ static size_t appendDoubleStar (jam::String& regex, std::string_view pattern, si
     static constexpr std::string_view innerDoubleStarRegex { "(?:/|/.*/)" };
     static constexpr std::string_view trailingDoubleStarRegex { "/.*" };
 
-    assert (isDoubleStarToken (pattern, index));
+    EXPECT (isDoubleStarToken (pattern, index));
 
     if (pattern.compare (index, innerDoubleStar.size(), innerDoubleStar) == 0)
     {
@@ -356,7 +356,7 @@ static bool isSpecialGlobToken (std::string_view pattern, size_t index) noexcept
 
 static size_t appendSpecialGlob (jam::String& regex, std::string_view pattern, size_t index)
 {
-    assert (isSpecialGlobToken (pattern, index));
+    EXPECT (isSpecialGlobToken (pattern, index));
     const auto current { pattern.at (index) };
 
     if (current == static_cast<char> (Chars::backslash))
@@ -431,14 +431,14 @@ static bool isRuleMatch (const jam::RegExp& regExp, const jam::RegExpProgram* pr
     }
 }
 
-IgnoreRules::IgnoreRules (Access, std::shared_ptr<const IgnoreRules> newParent, const juce::File& newTopLevel, jam::String newBasePrefix)
+IgnoreRules::IgnoreRules (Access, std::shared_ptr<const IgnoreRules> newParent, const jam::File& newTopLevel, jam::String newBasePrefix)
     : topLevel (newTopLevel)
     , basePrefix (std::move (newBasePrefix))
     , parent (std::move (newParent))
 {
 }
 
-std::shared_ptr<const IgnoreRules> IgnoreRules::create (const juce::File& walkRoot)
+std::shared_ptr<const IgnoreRules> IgnoreRules::create (const jam::File& walkRoot)
 {
     const auto topLevel { getTopLevelDirectory (walkRoot) };
     auto chain { getLinkedRules (nullptr, getGlobalExcludesFile(), topLevel, {}) };
@@ -451,7 +451,7 @@ std::shared_ptr<const IgnoreRules> IgnoreRules::create (const juce::File& walkRo
 }
 
 std::shared_ptr<const IgnoreRules> IgnoreRules::getAncestorRules (const std::shared_ptr<const IgnoreRules>& parentRules,
-                                                                  const juce::File& directory)
+                                                                  const jam::File& directory)
 {
     const auto parentDirectory { directory.getParentDirectory() };
     auto chain { (directory == parentRules->topLevel or parentDirectory == directory)
@@ -465,7 +465,7 @@ std::shared_ptr<const IgnoreRules> IgnoreRules::getAncestorRules (const std::sha
 }
 
 std::shared_ptr<const IgnoreRules> IgnoreRules::getChildRules (const std::shared_ptr<const IgnoreRules>& parentRules,
-                                                               const juce::File& directory,
+                                                               const jam::File& directory,
                                                                std::string_view relativePrefix)
 {
     return getLinkedRules (parentRules,
@@ -475,8 +475,8 @@ std::shared_ptr<const IgnoreRules> IgnoreRules::getChildRules (const std::shared
 }
 
 std::shared_ptr<const IgnoreRules> IgnoreRules::getLinkedRules (const std::shared_ptr<const IgnoreRules>& parentRules,
-                                                                const juce::File& file,
-                                                                const juce::File& newTopLevel,
+                                                                const jam::File& file,
+                                                                const jam::File& newTopLevel,
                                                                 jam::String newBasePrefix)
 {
     auto link { std::make_shared<IgnoreRules> (Access {}, parentRules, newTopLevel, std::move (newBasePrefix)) };
@@ -484,7 +484,7 @@ std::shared_ptr<const IgnoreRules> IgnoreRules::getLinkedRules (const std::share
     return link;
 }
 
-jam::String IgnoreRules::getRootRelativePrefix (const juce::File& rootDirectory) const
+jam::String IgnoreRules::getRootRelativePrefix (const jam::File& rootDirectory) const
 {
     return getPrefixWithSlash (getRelativePath (rootDirectory));
 }
@@ -547,7 +547,7 @@ int IgnoreRules::getLastIndex (const RuleIndexes& indexes, std::string_view key,
     if (entry != indexes.end())
     {
         const auto& [entryKey, candidates] { *entry };
-        juce::ignoreUnused (entryKey);
+        jam::ignoreUnused (entryKey);
 
         for (auto position { candidates.size() }; position > 0; --position)
         {
@@ -561,7 +561,7 @@ int IgnoreRules::getLastIndex (const RuleIndexes& indexes, std::string_view key,
     return -1;
 }
 
-juce::File IgnoreRules::getTopLevelDirectory (const juce::File& walkRoot)
+jam::File IgnoreRules::getTopLevelDirectory (const jam::File& walkRoot)
 {
     auto directory { walkRoot };
 
@@ -578,10 +578,10 @@ juce::File IgnoreRules::getTopLevelDirectory (const juce::File& walkRoot)
     return directory;
 }
 
-juce::File IgnoreRules::getGlobalExcludesFile()
+jam::File IgnoreRules::getGlobalExcludesFile()
 {
-    const juce::File homeDir { juce::File::getSpecialLocation (juce::File::userHomeDirectory) };
-    const jam::String xdgHome { juce::SystemStats::getEnvironmentVariable (jam::String { Id::xdgConfigHomeVariable }.toJuceString(), {}) };
+    const jam::File homeDir { jam::File::getUserHomeDirectory() };
+    const jam::String xdgHome { jam::SystemStats::getEnvironmentVariable (Id::xdgConfigHomeVariable, {}) };
     auto configured { getConfigEntry (getXdgFile (xdgHome,
                                                   homeDir,
                                                   Id::gitConfigRelativePath,
@@ -594,10 +594,10 @@ juce::File IgnoreRules::getGlobalExcludesFile()
         configured = userConfigured;
 
     if (configured.startsWith (Id::homePrefix))
-        return homeDir.getChildFile (jam::String { std::string_view { configured }.substr (Id::homePrefix.size()) }.toJuceString());
+        return homeDir.getChildFile (std::string_view { configured }.substr (Id::homePrefix.size()));
 
     if (configured.isNotEmpty())
-        return juce::File::getCurrentWorkingDirectory().getChildFile (configured.toJuceString());
+        return jam::File::getCurrentWorkingDirectory().getChildFile (configured);
 
     return getXdgFile (xdgHome,
                        homeDir,
@@ -605,7 +605,7 @@ juce::File IgnoreRules::getGlobalExcludesFile()
                        Id::defaultGitIgnoreRelativePath);
 }
 
-jam::String IgnoreRules::getConfigEntry (const juce::File& configFile, std::string_view sectionName, std::string_view keyName)
+jam::String IgnoreRules::getConfigEntry (const jam::File& configFile, std::string_view sectionName, std::string_view keyName)
 {
     jam::String foundValue;
 
@@ -651,7 +651,7 @@ void IgnoreRules::addRule (std::string_view rawLine)
                 const auto key { isExtension ? extensionText : floatingPattern };
                 const auto [indexEntry, wasInserted] { indexes.try_emplace (jam::String { key }) };
                 auto& [indexKey, ruleIndexes] { *indexEntry };
-                juce::ignoreUnused (indexKey, wasInserted);
+                jam::ignoreUnused (indexKey, wasInserted);
                 ruleIndexes.add (ruleIndex);
                 rules.add (Rule { nullptr, nullptr, nullptr, isNegated, isDirectoryOnly });
             }
@@ -698,7 +698,7 @@ jam::String IgnoreRules::getTranslatedGlobRegex (std::string_view pattern, bool 
     return regex;
 }
 
-void IgnoreRules::addRulesFromFile (const juce::File& file)
+void IgnoreRules::addRulesFromFile (const jam::File& file)
 {
     if (file.existsAsFile())
     {
@@ -714,7 +714,7 @@ void IgnoreRules::addRulesFromFile (const juce::File& file)
     }
 }
 
-jam::String IgnoreRules::getRelativePath (const juce::File& entry) const
+jam::String IgnoreRules::getRelativePath (const jam::File& entry) const
 {
     if (entry == topLevel)
         return {};

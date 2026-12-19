@@ -11,7 +11,7 @@
 #include "TextDocument.h"
 #include "generated/Generated.h"
 
-static std::tuple<jam::Array<FindOutcome>, Paths::Failures, int> getDirectoriesOutcome (const jam::Array<std::pair<std::string_view, juce::File>>& roots,
+static std::tuple<jam::Array<FindOutcome>, Paths::Failures, int> getDirectoriesOutcome (const jam::Array<std::pair<std::string_view, jam::File>>& roots,
                                                                                          const Pattern& pattern,
                                                                                          const Arguments& arguments,
                                                                                          const Search& search,
@@ -70,7 +70,7 @@ static jam::Array<FindOutcome> getFilesOutcome (jam::Array<Paths::Entry> files,
     return outcomes;
 }
 
-static Stdio::Output runFilesFind (juce::Span<const std::string_view> rawPaths,
+static Stdio::Output runFilesFind (jam::Span<const std::string_view> rawPaths,
                                    const Pattern& pattern,
                                    const Arguments& arguments,
                                    const Search& search,
@@ -95,7 +95,7 @@ static Stdio::Output runFilesFind (juce::Span<const std::string_view> rawPaths,
     }
 
     auto& [failurePaths, failureResults] { failures };
-    juce::ignoreUnused (failurePaths);
+    jam::ignoreUnused (failurePaths);
 
     if (isQuiet and totalMatches > 0)
         return Stdio::getOutput (Stdio::exitSuccess);
@@ -122,7 +122,7 @@ static Stdio::Output runStdinFind (const Pattern& pattern,
         if (streamResult.failed())
             return Stdio::getFailure (streamResult);
 
-        juce::ignoreUnused (readSize);
+        jam::ignoreUnused (readSize);
 
         return Stdio::getOutput (streamMatches > 0 ? Stdio::exitSuccess : Stdio::exitMismatch, std::move (streamDocuments));
     }
@@ -156,7 +156,7 @@ static Stdio::Output runWithValidatedOptions (const Arguments& arguments,
     const int firstPathIndex { isPatternOption ? 0 : 1 };
     const auto positionals (arguments.getPositionals (0));
     const std::string_view patternText { isPatternOption ? std::string_view {} : positionals.front() };
-    const auto patternTexts (isPatternOption ? arguments.getValues (Id::patternOption) : juce::Span<const std::string_view> { &patternText, 1 });
+    const auto patternTexts (isPatternOption ? arguments.getValues (Id::patternOption) : jam::Span<const std::string_view> { &patternText, 1 });
     const auto [patternResult, pattern] { Pattern::create (patternTexts,
                                                            arguments.contains (Id::regexOption),
                                                            arguments.contains (Id::ignoreCaseOption),
@@ -171,7 +171,7 @@ static Stdio::Output runWithValidatedOptions (const Arguments& arguments,
     if (rawPaths.empty() and Input::hasData (source))
         return runStdinFind (*pattern, arguments, search, source);
 
-    return runFilesFind (rawPaths.empty() ? juce::Span<const std::string_view> { Paths::defaultPaths } : rawPaths, *pattern, arguments, search, source);
+    return runFilesFind (rawPaths.empty() ? jam::Span<const std::string_view> { Paths::defaultPaths } : rawPaths, *pattern, arguments, search, source);
 }
 
 static Stdio::Output runWithValidatedArguments (const Arguments& arguments, const Input::Source& source)
@@ -222,7 +222,7 @@ static Stdio::Output runWithValidatedArguments (const Arguments& arguments, cons
     return runWithValidatedOptions (arguments, search, source);
 }
 
-Arguments Find::getArguments (juce::Span<const std::string_view> argumentList)
+Arguments Find::getArguments (jam::Span<const std::string_view> argumentList)
 {
     return Arguments { argumentList,
                        { Id::regexOption, Id::ignoreCaseOption, Id::exactOption, Id::invertOption,

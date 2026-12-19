@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Arguments.h"
 #include "Stdio.h"
 
@@ -15,7 +14,7 @@ struct Excerpt
      *
      *  @return The parsed arguments. Their status holds any parse failure.
      */
-    static Arguments getArguments (juce::Span<const std::string_view> argumentList);
+    static Arguments getArguments (jam::Span<const std::string_view> argumentList);
 
     /** @brief Runs excerpt on parsed arguments.
      *

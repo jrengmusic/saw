@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 
 /** @brief Bytes of one source behind one view: a mapped file, a buffer read into memory, or a supplied text.
  *
@@ -59,7 +59,7 @@ public:
      *
      *  @return Status result paired with the Input, or nullptr when standard input cannot be read.
      */
-    static std::pair<juce::Result, std::unique_ptr<Input>> create (const Source& source, int numLines);
+    static std::pair<jam::Result, std::unique_ptr<Input>> create (const Source& source, int numLines);
 
     /** @brief Tests whether a source can hold data.
      *
@@ -84,7 +84,7 @@ public:
      *
      *  @return The Input, or nullptr when the file cannot be opened or read.
      */
-    static std::unique_ptr<Input> fromFile (const juce::File& file, size_t maxReadSize);
+    static std::unique_ptr<Input> fromFile (const jam::File& file, size_t maxReadSize);
 
     /** @brief Checks whether the input of a command is a stream, not a regular file.
      *
@@ -127,13 +127,13 @@ private:
      *
      *  @return True when the read ends at the end of the input or at numLines, false when a read fails.
      */
-    bool setReadBytes (const std::function<juce::int64 (char*, size_t)>& read, int numLines);
+    bool setReadBytes (const std::function<int64_t (char*, size_t)>& read, int numLines);
 
     /** @brief Holds the bytes read into memory, for a file that is read and for standard input that is read. */
-    juce::HeapBlock<char> buffer;
+    jam::MemoryBlock buffer;
 
     /** @brief Holds the mapping of a file that is larger than the read limit, and unmaps it on destruction. */
-    std::unique_ptr<juce::MemoryMappedFile> mappedFile;
+    std::unique_ptr<jam::MemoryMappedFile> mappedFile;
 
     /** @brief Holds the mapping of standard input on POSIX platforms, and unmaps it on destruction. */
     std::unique_ptr<Native> native;
@@ -141,5 +141,5 @@ private:
     /** @brief View of the bytes of the input. The owner is buffer, mappedFile, native, or the caller's text. */
     std::string_view bytes;
 
-    JUCE_DECLARE_NON_COPYABLE (Input)
+    JAM_DECLARE_NON_COPYABLE (Input)
 };

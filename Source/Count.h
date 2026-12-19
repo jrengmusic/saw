@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Arguments.h"
 #include "Input.h"
 #include "Stdio.h"
@@ -14,7 +13,7 @@ struct Count
      *
      *  @return The parsed arguments. Their status holds any parse failure.
      */
-    static Arguments getArguments (juce::Span<const std::string_view> argumentList);
+    static Arguments getArguments (jam::Span<const std::string_view> argumentList);
 
     /** @brief Runs count on parsed arguments.
      *

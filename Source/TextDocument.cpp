@@ -23,7 +23,7 @@ void TextDocument::build()
 {
 }
 
-juce::Result TextDocument::getReadFailure (const juce::File& file, std::string_view displayPath)
+jam::Result TextDocument::getReadFailure (const jam::File& file, std::string_view displayPath)
 {
     if (file.exists())
         return Stdio::fail (text::Diagnostics::failRead, displayPath);
@@ -31,17 +31,17 @@ juce::Result TextDocument::getReadFailure (const juce::File& file, std::string_v
     return Stdio::fail (text::Diagnostics::failNotFound, displayPath);
 }
 
-juce::Result TextDocument::getBinaryFailure (std::string_view displayPath)
+jam::Result TextDocument::getBinaryFailure (std::string_view displayPath)
 {
     return Stdio::fail (text::Diagnostics::failBinaryFile, displayPath);
 }
 
-juce::Result TextDocument::getBinaryStatus (std::string_view displayPath, bool isExplicit)
+jam::Result TextDocument::getBinaryStatus (std::string_view displayPath, bool isExplicit)
 {
     if (isExplicit)
         return Stdio::fail (text::Diagnostics::failBinaryFile, displayPath);
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
 bool TextDocument::isBinary (std::string_view bytes)
@@ -49,7 +49,7 @@ bool TextDocument::isBinary (std::string_view bytes)
     return jam::simd::findByte (bytes.data(), bytes.size(), 0, '\0') < bytes.size();
 }
 
-juce::Result TextDocument::getBytesStatus (const juce::File& file,
+jam::Result TextDocument::getBytesStatus (const jam::File& file,
                                            std::string_view displayPath,
                                            std::string_view expectedBytes,
                                            std::string_view failure)
@@ -62,15 +62,15 @@ juce::Result TextDocument::getBytesStatus (const juce::File& file,
     if (fileInput->getBytes().compare (expectedBytes) != 0)
         return Stdio::fail (failure);
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
-juce::Result TextDocument::getLineHashStatus (int lineNumber, std::string_view expectedHash) const
+jam::Result TextDocument::getLineHashStatus (int lineNumber, std::string_view expectedHash) const
 {
     const auto actualHash { lineNumber >= 1 ? getLineHash (lineNumber) : jam::String {} };
 
     if (lineNumber >= 1 and actualHash.compare (expectedHash) == 0)
-        return juce::Result::ok();
+        return jam::Result::ok();
 
     return Stdio::fail (text::Diagnostics::failHashMismatch,
                         getDisplayPath(),
@@ -82,7 +82,7 @@ juce::Result TextDocument::getLineHashStatus (int lineNumber, std::string_view e
                         actualHash);
 }
 
-std::pair<juce::Result, std::unique_ptr<Input>> TextDocument::getInput (const juce::File& file,
+std::pair<jam::Result, std::unique_ptr<Input>> TextDocument::getInput (const jam::File& file,
                                                                         std::string_view displayPath,
                                                                         size_t maxReadSize)
 {
@@ -91,26 +91,26 @@ std::pair<juce::Result, std::unique_ptr<Input>> TextDocument::getInput (const ju
     if (fileInput == nullptr)
         return { getReadFailure (file, displayPath), nullptr };
 
-    return { juce::Result::ok(), std::move (fileInput) };
+    return { jam::Result::ok(), std::move (fileInput) };
 }
 
-std::pair<juce::Result, std::unique_ptr<Input>> TextDocument::getInput (const juce::File& file,
+std::pair<jam::Result, std::unique_ptr<Input>> TextDocument::getInput (const jam::File& file,
                                                                         std::string_view displayPath,
                                                                         size_t maxReadSize,
                                                                         const Input::Source& source)
 {
-    if (file == juce::File {})
+    if (file == jam::File {})
         return Input::create (source, Input::allLines);
 
     return getInput (file, displayPath, maxReadSize);
 }
 
-std::pair<juce::Result, std::unique_ptr<Input>> TextDocument::getInput (const Input::Source& source, int numLines)
+std::pair<jam::Result, std::unique_ptr<Input>> TextDocument::getInput (const Input::Source& source, int numLines)
 {
     return Input::create (source, numLines);
 }
 
-std::pair<juce::Result, std::unique_ptr<TextDocument>> TextDocument::fromFile (const juce::File& file,
+std::pair<jam::Result, std::unique_ptr<TextDocument>> TextDocument::fromFile (const jam::File& file,
                                                                                 std::string_view displayPath,
                                                                                 size_t maxReadSize,
                                                                                 bool isText)
@@ -123,10 +123,10 @@ std::pair<juce::Result, std::unique_ptr<TextDocument>> TextDocument::fromFile (c
     auto document { std::make_unique<TextDocument> (Access {}, std::move (fileInput), displayPath) };
     document->setSource (document->input->getBytes());
     document->setLineIndex (isText);
-    return { juce::Result::ok(), std::move (document) };
+    return { jam::Result::ok(), std::move (document) };
 }
 
-std::pair<juce::Result, std::unique_ptr<TextDocument>> TextDocument::fromTextFile (const juce::File& file,
+std::pair<jam::Result, std::unique_ptr<TextDocument>> TextDocument::fromTextFile (const jam::File& file,
                                                                                     std::string_view displayPath,
                                                                                     size_t maxReadSize)
 {
@@ -138,7 +138,7 @@ std::pair<juce::Result, std::unique_ptr<TextDocument>> TextDocument::fromTextFil
     if (document->isBinary())
         return { getBinaryFailure (displayPath), nullptr };
 
-    return { juce::Result::ok(), std::move (document) };
+    return { jam::Result::ok(), std::move (document) };
 }
 
 std::unique_ptr<TextDocument> TextDocument::fromInput (std::unique_ptr<Input> newInput,
@@ -165,11 +165,11 @@ std::unique_ptr<TextDocument> TextDocument::fromView (std::string_view text, std
     return document;
 }
 
-std::unique_ptr<TextDocument> TextDocument::fromBlock (juce::MemoryBlock&& newBlock, std::string_view displayPath)
+std::unique_ptr<TextDocument> TextDocument::fromBlock (jam::MemoryBlock&& newBlock, std::string_view displayPath)
 {
     auto document { std::make_unique<TextDocument> (Access {}, nullptr, displayPath) };
     document->block = std::move (newBlock);
-    document->setSource (jam::Strings::getView (document->block));
+    document->setSource (document->block.getView());
     return document;
 }
 
@@ -256,13 +256,13 @@ std::string_view TextDocument::getLineEnding (std::string_view bytes, std::strin
 
 std::string_view TextDocument::getLeadingLines (std::string_view bytes, int numLines)
 {
-    assert (numLines >= 0);
-    return bytes.substr (0, applyToLines (bytes, juce::Range<int> (numLines, numLines + 1), [] (int, std::string_view) { return true; }));
+    EXPECT (numLines >= 0);
+    return bytes.substr (0, applyToLines (bytes, jam::Range<int> (numLines, numLines + 1), [] (int, std::string_view) { return true; }));
 }
 
 std::string_view TextDocument::getLine (int lineNumber) const
 {
-    assert (lineNumber >= 1 and lineNumber <= getNumLines());
+    EXPECT (lineNumber >= 1 and lineNumber <= getNumLines());
     const auto bytes { getBytes() };
     const size_t lineEnd { lineNumber < getNumLines() ? lineOffsets.at (lineNumber) - 1
                                                       : bytes.size() - (hasTrailingNewline() ? 1 : 0) };
@@ -271,14 +271,14 @@ std::string_view TextDocument::getLine (int lineNumber) const
 
 int TextDocument::getLineNumber (size_t offset) const noexcept
 {
-    assert (offset < getBytes().size());
+    EXPECT (offset < getBytes().size());
     return static_cast<int> (Document::getLineNumber (offset));
 }
 
-std::string_view TextDocument::getLineBytes (juce::Range<int> lineRange) const
+std::string_view TextDocument::getLineBytes (jam::Range<int> lineRange) const
 {
-    assert (lineRange.getStart() >= 1 and lineRange.getEnd() <= getNumLines() + 1);
-    assert (not lineRange.isEmpty());
+    EXPECT (lineRange.getStart() >= 1 and lineRange.getEnd() <= getNumLines() + 1);
+    EXPECT (not lineRange.isEmpty());
     const auto startOffset { lineOffsets.at (lineRange.getStart() - 1) };
     const auto endOffset { lineRange.getEnd() <= getNumLines() ? lineOffsets.at (lineRange.getEnd() - 1) : getBytes().size() };
     return getBytes().substr (startOffset, endOffset - startOffset);
@@ -296,12 +296,12 @@ bool TextDocument::hasTrailingNewline() const noexcept
 
 jam::String TextDocument::getLineHash (std::string_view line)
 {
-    return jam::String { juce::SHA256 (line.data(), line.size()).toHexString().substring (0, lineHashLength) };
+    return jam::Codec::Sha256::hashHex (line).substring (0, lineHashLength);
 }
 
 jam::String TextDocument::getContentHash (std::string_view bytes)
 {
-    return jam::String { juce::SHA256 (bytes.data() != nullptr ? bytes.data() : "", bytes.size()).toHexString() };
+    return jam::Codec::Sha256::hashHex (bytes);
 }
 
 jam::String TextDocument::getLineHash (int lineNumber) const

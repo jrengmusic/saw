@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 
 /** @brief Compiles literal or regex patterns and extracts SIMD prefilter literals.
  */
@@ -47,7 +47,7 @@ public:
      *  @return Status result paired with the Pattern, or failure with null for an empty text,
      *          a text with a newline, or an invalid regex.
      */
-    static std::pair<juce::Result, std::unique_ptr<Pattern>> create (juce::Span<const std::string_view> patternTexts,
+    static std::pair<jam::Result, std::unique_ptr<Pattern>> create (jam::Span<const std::string_view> patternTexts,
                                                                      bool isRegex,
                                                                      bool isIgnoreCase,
                                                                      bool isExactLine = false,
@@ -60,7 +60,7 @@ public:
      *
      *  @return Status result paired with true when the line matches.
      */
-    std::pair<juce::Result, bool> hasMatch (std::string_view line, jam::RegExpAutomaton& automaton) const;
+    std::pair<jam::Result, bool> hasMatch (std::string_view line, jam::RegExpAutomaton& automaton) const;
 
     /** @brief Finds the next match in a line, with its capture groups.
      *
@@ -73,7 +73,7 @@ public:
      *  @return Status result paired with the captures. Group 0 is the match. The captures are
      *          empty when no match is found.
      */
-    std::pair<juce::Result, Captures> findNext (std::string_view line, size_t offset) const;
+    std::pair<jam::Result, Captures> findNext (std::string_view line, size_t offset) const;
 
     /** @brief Returns the number of explicit capture groups in the pattern.
      *
@@ -111,7 +111,7 @@ private:
      *
      *  @return Status result paired with the captures. Group 0 is the match. The captures are empty when no match is found.
      */
-    std::pair<juce::Result, Captures> findSpan (std::string_view line, size_t offset) const;
+    std::pair<jam::Result, Captures> findSpan (std::string_view line, size_t offset) const;
 
     /** @brief Finds the next match with the backtracking matcher, and fails when its step limit is exceeded.
      *
@@ -122,7 +122,7 @@ private:
      *
      *  @return Status result paired with the captures. The failure is the step limit failure.
      */
-    std::pair<juce::Result, Captures> findBacktracked (std::string_view line, size_t offset) const;
+    std::pair<jam::Result, Captures> findBacktracked (std::string_view line, size_t offset) const;
 
     /** @brief The compiled expression, or null for a literal pattern. */
     std::unique_ptr<jam::RegExp> regExp;

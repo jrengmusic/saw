@@ -49,7 +49,7 @@ When stdout is a terminal, `saw`, `saw --help`, and `saw <verb> --help` erase th
 | `excerpt` | `saw excerpt [target...] [options]` | Return exact line blocks from files, with a receipt and a hash for each block. |
 | `json` | `saw json [options] <filter> [file...]` | Run a jq 1.8.2 filter over JSON input, with the output bytes of jq. |
 | `page` | `saw page [path...] [options]` | Print the bytes of files or standard input. With the libraries of ling, render them as a page. |
-| `write` | `saw write <path> [--apply --expect 1]` | Write the complete text from standard input to one file, verbatim. |
+| `write` | `saw write <path> [--append] [--apply --expect 1]` | Write the complete text from standard input to one file, verbatim. |
 | `count` | `saw count [path...] [options]` | Count the lines, words, and bytes of files, or of standard input. |
 | `sort` | `saw sort [path...] [options]` | Sort the lines of files, or of standard input, as one line set. |
 | `diff` | `saw diff [options] <file> <file\|->` | Compare two files, or a file and standard input, and print the unified diff. |
@@ -95,7 +95,7 @@ Patterns support `#` comments, backslash escapes, and `!` negation. Patterns sup
 
 ## Files, Line Endings, and Line Hashes
 
-- **Binary detection:** A file is binary when the bytes that the command reads contain a NUL byte (`0x00`). Directory walks skip binary files silently. Naming a binary file directly or in `patch` exits `2`.
+- **Binary detection:** A file is binary when the bytes that the command reads contain a NUL byte (`0x00`). Directory walks skip binary files silently. Naming a binary file directly or in `patch` exits `2`. `page` passes binary bytes verbatim in a pipe.
 - **Empty files:** SAW treats 0-byte files as valid text with 0 lines and no error.
 - **Line endings:** Each untouched line keeps its own ending. A replaced line keeps the ending of the line it replaces. Other inserted lines take the ending of the file's first line (`\r\n` or `\n`). A file whose first line has no ending uses `\n`. SAW preserves trailing newline presence unless a deletion removes the final line.
 - **Metadata and permissions:** SAW keeps each file's mode, access control list, and extended attributes through the swap.

@@ -8,7 +8,7 @@
 #include "TextDocument.h"
 #include "generated/Generated.h"
 
-static std::pair<juce::Result, int> getParsedFieldIndex (std::string_view tokenView, std::string_view specText)
+static std::pair<jam::Result, int> getParsedFieldIndex (std::string_view tokenView, std::string_view specText)
 {
     if (tokenView.empty())
         return { Stdio::fail (text::Diagnostics::failFieldSpecInvalid, specText), 0 };
@@ -21,10 +21,10 @@ static std::pair<juce::Result, int> getParsedFieldIndex (std::string_view tokenV
     if (*value == 0)
         return { Stdio::fail (text::Diagnostics::failFieldSpecInvalid, specText, text::Diagnostics::fieldSpecZero), 0 };
 
-    return { juce::Result::ok(), *value };
+    return { jam::Result::ok(), *value };
 }
 
-static std::pair<juce::Result, jam::Union<int, int>> getParsedFieldRange (std::string_view tokenView, std::string_view specText)
+static std::pair<jam::Result, jam::Union<int, int>> getParsedFieldRange (std::string_view tokenView, std::string_view specText)
 {
     constexpr auto dash { static_cast<char> (Chars::dash) };
     const auto dashIndex { tokenView.find (dash, 1) };
@@ -43,17 +43,17 @@ static std::pair<juce::Result, jam::Union<int, int>> getParsedFieldRange (std::s
     const auto tailView { tokenView.substr (dashIndex + 1) };
 
     if (tailView.empty())
-        return { juce::Result::ok(), jam::Union<int, int>::pack (firstIndex, Arguments::openRangeEnd) };
+        return { jam::Result::ok(), jam::Union<int, int>::pack (firstIndex, Arguments::openRangeEnd) };
 
     const auto [lastStatus, lastIndex] { getParsedFieldIndex (tailView, specText) };
 
     if (lastStatus.failed() or lastIndex < 0)
         return { lastStatus.failed() ? lastStatus : Stdio::fail (text::Diagnostics::failFieldSpecInvalid, specText), jam::Union<int, int> {} };
 
-    return { juce::Result::ok(), jam::Union<int, int>::pack (firstIndex, lastIndex) };
+    return { jam::Result::ok(), jam::Union<int, int>::pack (firstIndex, lastIndex) };
 }
 
-static std::pair<juce::Result, jam::Array<jam::Union<int, int>>> getFieldRanges (std::string_view specText)
+static std::pair<jam::Result, jam::Array<jam::Union<int, int>>> getFieldRanges (std::string_view specText)
 {
     constexpr auto comma { static_cast<char> (Chars::comma) };
 
@@ -76,7 +76,7 @@ static std::pair<juce::Result, jam::Array<jam::Union<int, int>>> getFieldRanges 
         cursor = tokenEnd + 1;
     }
 
-    return { juce::Result::ok(), std::move (ranges) };
+    return { jam::Result::ok(), std::move (ranges) };
 }
 
 static std::string_view getOutputDelimiter (const Arguments& arguments)
@@ -92,35 +92,35 @@ static std::string_view getOutputDelimiter (const Arguments& arguments)
     return singleSpace;
 }
 
-static std::pair<juce::Result, std::unique_ptr<Pattern>> getMatchPattern (const Arguments& arguments)
+static std::pair<jam::Result, std::unique_ptr<Pattern>> getMatchPattern (const Arguments& arguments)
 {
     if (arguments.contains (Id::matchOption))
     {
         const std::string_view patternText { arguments.getValueView (Id::matchOption) };
-        return Pattern::create (juce::Span<const std::string_view> { &patternText, 1 }, arguments.contains (Id::regexOption), false, false);
+        return Pattern::create (jam::Span<const std::string_view> { &patternText, 1 }, arguments.contains (Id::regexOption), false, false);
     }
 
-    return { juce::Result::ok(), nullptr };
+    return { jam::Result::ok(), nullptr };
 }
 
-static std::tuple<juce::Result, int, juce::Range<int>, std::unique_ptr<Pattern>> getFilterSettings (const Arguments& arguments)
+static std::tuple<jam::Result, int, jam::Range<int>, std::unique_ptr<Pattern>> getFilterSettings (const Arguments& arguments)
 {
     const auto [afterStatus, afterLine] { arguments.getInteger (Id::afterOption, 0, 0) };
 
     if (afterStatus.failed())
-        return { afterStatus, 0, juce::Range<int> {}, std::unique_ptr<Pattern> {} };
+        return { afterStatus, 0, jam::Range<int> {}, std::unique_ptr<Pattern> {} };
 
     const auto [rangeStatus, lineRange] { arguments.getLineRangeFilter() };
 
     if (rangeStatus.failed())
-        return { rangeStatus, 0, juce::Range<int> {}, std::unique_ptr<Pattern> {} };
+        return { rangeStatus, 0, jam::Range<int> {}, std::unique_ptr<Pattern> {} };
 
     auto [patternStatus, matchPattern] { getMatchPattern (arguments) };
 
     if (patternStatus.failed())
-        return { patternStatus, 0, juce::Range<int> {}, std::unique_ptr<Pattern> {} };
+        return { patternStatus, 0, jam::Range<int> {}, std::unique_ptr<Pattern> {} };
 
-    return { juce::Result::ok(), afterLine, lineRange, std::move (matchPattern) };
+    return { jam::Result::ok(), afterLine, lineRange, std::move (matchPattern) };
 }
 
 static void setWhitespaceTokens (jam::Array<std::string_view>& tokens, std::string_view line)
@@ -180,7 +180,7 @@ static void setDelimitedTokens (jam::Array<std::string_view>& tokens, std::strin
     }
 }
 
-static Stdio::Output getDocumentsOutput (const juce::Result& formatStatus, bool anyLineMatched, bool hasMatchFilter, Stdio::Documents documents)
+static Stdio::Output getDocumentsOutput (const jam::Result& formatStatus, bool anyLineMatched, bool hasMatchFilter, Stdio::Documents documents)
 {
     if (formatStatus.failed())
         return Stdio::getFailure (formatStatus);
@@ -218,7 +218,7 @@ std::optional<std::string_view> Fields::getSelectedField (int requested,
     return std::string_view {};
 }
 
-juce::Result Fields::appendFormattedLine (jam::String& output,
+jam::Result Fields::appendFormattedLine (jam::String& output,
                                           const jam::Array<std::string_view>& tokens,
                                           std::string_view displayPath,
                                           int lineNumber,
@@ -227,7 +227,7 @@ juce::Result Fields::appendFormattedLine (jam::String& output,
     if (tokens.isEmpty() and not isStrict)
     {
         jam::String::appendBytes (output, ending);
-        return juce::Result::ok();
+        return jam::Result::ok();
     }
 
     int numWrittenFields { 0 };
@@ -262,10 +262,10 @@ juce::Result Fields::appendFormattedLine (jam::String& output,
     }
 
     jam::String::appendBytes (output, ending);
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
-std::pair<juce::Result, bool> Fields::appendFields (jam::String& output,
+std::pair<jam::Result, bool> Fields::appendFields (jam::String& output,
                                                     jam::Array<std::string_view>& tokens,
                                                     std::string_view bytes,
                                                     std::string_view line,
@@ -274,7 +274,7 @@ std::pair<juce::Result, bool> Fields::appendFields (jam::String& output,
                                                     jam::RegExpAutomaton& automaton) const
 {
     const auto [matchStatus, isMatched] { matchPattern == nullptr
-                                              ? std::pair<juce::Result, bool> { juce::Result::ok(), true }
+                                              ? std::pair<jam::Result, bool> { jam::Result::ok(), true }
                                               : matchPattern->hasMatch (line, automaton) };
 
     if (matchStatus.failed())
@@ -288,10 +288,10 @@ std::pair<juce::Result, bool> Fields::appendFields (jam::String& output,
         return { status, status.wasOk() };
     }
 
-    return { juce::Result::ok(), false };
+    return { jam::Result::ok(), false };
 }
 
-std::tuple<juce::Result, bool, Stdio::Documents> Fields::getBytesOutput (std::string_view bytes,
+std::tuple<jam::Result, bool, Stdio::Documents> Fields::getBytesOutput (std::string_view bytes,
                                                                          std::string_view displayPath,
                                                                          bool isExplicit) const
 {
@@ -302,7 +302,7 @@ std::tuple<juce::Result, bool, Stdio::Documents> Fields::getBytesOutput (std::st
     jam::Array<std::string_view> tokens;
     jam::RegExpAutomaton automaton;
     bool anyLineMatched { false };
-    juce::Result status { juce::Result::ok() };
+    jam::Result status { jam::Result::ok() };
 
     const size_t readSize { TextDocument::applyToLines (bytes,
                                                         lineRange,
@@ -325,7 +325,7 @@ std::tuple<juce::Result, bool, Stdio::Documents> Fields::getBytesOutput (std::st
     return { std::move (status), anyLineMatched, Stdio::getDocuments (std::move (output)) };
 }
 
-std::tuple<juce::Result, bool, Stdio::Documents> Fields::getFileOutput (const juce::File& file,
+std::tuple<jam::Result, bool, Stdio::Documents> Fields::getFileOutput (const jam::File& file,
                                                                         std::string_view displayPath,
                                                                         bool isExplicit,
                                                                         const Input::Source& source) const
@@ -336,7 +336,7 @@ std::tuple<juce::Result, bool, Stdio::Documents> Fields::getFileOutput (const ju
         return { inputStatus, false, Stdio::Documents {} };
 
     if (input->getBytes().empty())
-        return { juce::Result::ok(), false, Stdio::Documents {} };
+        return { jam::Result::ok(), false, Stdio::Documents {} };
 
     return getBytesOutput (input->getBytes(), displayPath, isExplicit);
 }
@@ -354,13 +354,13 @@ Stdio::Output Fields::runStandardInput (const Input::Source& input) const
     const auto inputText { standardInput->getBytes() };
 
     if (inputText.empty())
-        return getDocumentsOutput (juce::Result::ok(), false, matchPattern != nullptr, Stdio::Documents {});
+        return getDocumentsOutput (jam::Result::ok(), false, matchPattern != nullptr, Stdio::Documents {});
 
     auto [formatStatus, anyLineMatched, documents] { getBytesOutput (inputText, Id::stdinPath, true) };
     return getDocumentsOutput (formatStatus, anyLineMatched, matchPattern != nullptr, std::move (documents));
 }
 
-Stdio::Output Fields::runFiles (juce::Span<const std::string_view> rawPaths, const Input::Source& source) const
+Stdio::Output Fields::runFiles (jam::Span<const std::string_view> rawPaths, const Input::Source& source) const
 {
     const auto [readStatus, files] { Paths::getReadableFiles (rawPaths, {}, {}, false, false) };
 
@@ -368,8 +368,8 @@ Stdio::Output Fields::runFiles (juce::Span<const std::string_view> rawPaths, con
         return Stdio::getFailure (readStatus);
 
     const auto fileCount { files.size() };
-    jam::Array<juce::Result> statuses;
-    statuses.insertMultiple (0, juce::Result::ok(), fileCount);
+    jam::Array<jam::Result> statuses;
+    statuses.insertMultiple (0, jam::Result::ok(), fileCount);
     jam::Array<bool> matchedFlags;
     matchedFlags.insertMultiple (0, false, fileCount);
     jam::Array<Stdio::Documents> results;
@@ -398,7 +398,7 @@ Stdio::Output Fields::runFiles (juce::Span<const std::string_view> rawPaths, con
 
 Fields::Fields (const Arguments& arguments,
                 jam::Array<jam::Union<int, int>> newFieldRanges,
-                juce::Range<int> newLineRange,
+                jam::Range<int> newLineRange,
                 int newAfterLine,
                 std::unique_ptr<Pattern> newMatchPattern)
     : fieldRanges (std::move (newFieldRanges)),
@@ -413,7 +413,7 @@ Fields::Fields (const Arguments& arguments,
 {
 }
 
-Arguments Fields::getArguments (juce::Span<const std::string_view> argumentList)
+Arguments Fields::getArguments (jam::Span<const std::string_view> argumentList)
 {
     return Arguments { argumentList,
                        { Id::regexOption, Id::firstOption, Id::strictOption, Id::textOption },

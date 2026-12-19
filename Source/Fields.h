@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Arguments.h"
 #include "Pattern.h"
 #include "Stdio.h"
@@ -15,7 +14,7 @@ public:
      *
      *  @return The parsed arguments. Their status holds any parse failure.
      */
-    static Arguments getArguments (juce::Span<const std::string_view> argumentList);
+    static Arguments getArguments (jam::Span<const std::string_view> argumentList);
 
     /** @brief Runs fields on parsed arguments.
      *
@@ -38,7 +37,7 @@ private:
      *  @param newAfterLine    Lines up to and including this line are not matched or printed.
      *  @param newMatchPattern The pattern that a line must match, or nullptr when every line is printed.
      */
-    Fields (const Arguments& arguments, jam::Array<jam::Union<int, int>> newFieldRanges, juce::Range<int> newLineRange, int newAfterLine, std::unique_ptr<Pattern> newMatchPattern);
+    Fields (const Arguments& arguments, jam::Array<jam::Union<int, int>> newFieldRanges, jam::Range<int> newLineRange, int newAfterLine, std::unique_ptr<Pattern> newMatchPattern);
 
     /** @brief Reads standard input as one text, and refuses a terminal.
      *
@@ -59,7 +58,7 @@ private:
      *
      *  @return The exit code, one document group for each file in file order, and the failures.
      */
-    Stdio::Output runFiles (juce::Span<const std::string_view> rawPaths, const Input::Source& source) const;
+    Stdio::Output runFiles (jam::Span<const std::string_view> rawPaths, const Input::Source& source) const;
 
     /** @brief Reads one file and returns its output, whether any line matched, and the read failure.
      *
@@ -70,7 +69,7 @@ private:
      *
      *  @return The status, whether any line matched, and the output documents.
      */
-    std::tuple<juce::Result, bool, Stdio::Documents> getFileOutput (const juce::File& file, std::string_view displayPath, bool isExplicit, const Input::Source& source) const;
+    std::tuple<jam::Result, bool, Stdio::Documents> getFileOutput (const jam::File& file, std::string_view displayPath, bool isExplicit, const Input::Source& source) const;
 
     /** @brief Formats the selected lines of the bytes. A binary input gives no output unless --text is set.
      *
@@ -83,7 +82,7 @@ private:
      *
      *  @return The result, whether any line matched, and the output documents.
      */
-    std::tuple<juce::Result, bool, Stdio::Documents> getBytesOutput (std::string_view bytes, std::string_view displayPath, bool isExplicit) const;
+    std::tuple<jam::Result, bool, Stdio::Documents> getBytesOutput (std::string_view bytes, std::string_view displayPath, bool isExplicit) const;
 
     /** @brief Matches one line, and when it matches, splits and formats it.
      *
@@ -97,7 +96,7 @@ private:
      *
      *  @return The status, and whether the line was matched and formatted.
      */
-    std::pair<juce::Result, bool> appendFields (jam::String& output, jam::Array<std::string_view>& tokens, std::string_view bytes, std::string_view line, int lineNumber, std::string_view displayPath, jam::RegExpAutomaton& automaton) const;
+    std::pair<jam::Result, bool> appendFields (jam::String& output, jam::Array<std::string_view>& tokens, std::string_view bytes, std::string_view line, int lineNumber, std::string_view displayPath, jam::RegExpAutomaton& automaton) const;
 
     /** @brief Splits a line into fields, by the delimiter, or by runs of whitespace when no delimiter is given.
      *
@@ -118,7 +117,7 @@ private:
      *
      *  @return Ok when every selected field was written, otherwise the failure.
      */
-    juce::Result appendFormattedLine (jam::String& output, const jam::Array<std::string_view>& tokens, std::string_view displayPath, int lineNumber, std::string_view ending) const;
+    jam::Result appendFormattedLine (jam::String& output, const jam::Array<std::string_view>& tokens, std::string_view displayPath, int lineNumber, std::string_view ending) const;
 
     /** @brief Returns the field at a one-based index, or at a negative index counted from the end.
      *
@@ -141,7 +140,7 @@ private:
     std::string_view outputDelimiter;
 
     /** @brief One-based half-open range of lines that the command covers. */
-    juce::Range<int> lineRange;
+    jam::Range<int> lineRange;
 
     /** @brief Lines up to and including this line are not matched or printed. */
     int afterLine { 0 };

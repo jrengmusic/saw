@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "StagedFile.h"
 
 /** @brief Stores the pre-edit snapshots of transactions on disk, so that `saw undo` can restore them.
@@ -16,7 +15,7 @@ struct UndoCache
      *
      *  @return Blob folder inside the user application data folder.
      */
-    static juce::File getBlobDirectory();
+    static jam::File getBlobDirectory();
 
     /** @brief Returns the path of the blob file of one original file of a transaction.
      *
@@ -25,7 +24,7 @@ struct UndoCache
      *
      *  @return Path of the blob file. The file may not exist.
      */
-    static juce::File getBlobFile (std::string_view transactionId, int index);
+    static jam::File getBlobFile (std::string_view transactionId, int index);
 
     /** @brief Publishes a pending record into the undo folder with one rename.
      *
@@ -34,7 +33,7 @@ struct UndoCache
      *  @return Ok when the rename succeeds. Otherwise the failure that names the transaction id and reports
      *          that its record is pending.
      */
-    static juce::Result publishTransaction (std::string_view transactionId);
+    static jam::Result publishTransaction (std::string_view transactionId);
 
     /** @brief Claims a transaction for `undo`, by moving its record out of the undo folder.
      *
@@ -48,7 +47,7 @@ struct UndoCache
      *  @return Status result paired with true when the record came out of the undo folder, and
      *          false when the record was not moved.
      */
-    static std::pair<juce::Result, bool> claimTransaction (std::string_view transactionId, bool isForce);
+    static std::pair<jam::Result, bool> claimTransaction (std::string_view transactionId, bool isForce);
 
     /** @brief Stores a transaction in the pending folder: its record, and the blob files that hold the original bytes.
      *
@@ -58,15 +57,15 @@ struct UndoCache
      *
      *  @return Status result paired with the transaction id. The id is empty when the record cannot be stored.
      */
-    static std::pair<juce::Result, jam::String> addTransaction (std::string_view commandName,
+    static std::pair<jam::Result, jam::String> addTransaction (std::string_view commandName,
                                                                 const jam::Array<StagedFile>& stagedFiles,
-                                                                const jam::Array<juce::File>& folders);
+                                                                const jam::Array<jam::File>& folders);
 
     /** @brief Iterates stored transaction records, parsing each record once and invoking function.
      *
      *  @param function Callback receiving `(transactionId, parseStatus, parsedDocument)`.
      */
-    static void applyToTransactions (const std::function<void (std::string_view, const juce::Result&, const jam::JsonDocument*)>& function);
+    static void applyToTransactions (const std::function<void (std::string_view, const jam::Result&, const jam::JsonDocument*)>& function);
 
     /** @brief Loads and validates the record of a transaction, and checks that its blob files exist.
      *
@@ -75,7 +74,7 @@ struct UndoCache
      *  @return Status result paired with the parsed record, or failure with null. A record that
      *          does not exist is reported as unknown. A record that does not validate is reported as corrupt.
      */
-    static std::pair<juce::Result, std::unique_ptr<jam::JsonDocument>> getTransactionDocument (std::string_view transactionId);
+    static std::pair<jam::Result, std::unique_ptr<jam::JsonDocument>> getTransactionDocument (std::string_view transactionId);
 
     /** @brief Removes a transaction: its pending record, its undo record, and its blob files.
      *

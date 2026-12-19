@@ -26,7 +26,7 @@ MatchWriter::MatchWriter (std::string_view newBytes,
 
 void MatchWriter::setLineNumber (size_t lineStart)
 {
-    assert (lineStart >= countedUpTo);
+    EXPECT (lineStart >= countedUpTo);
 
     countedLineNumber += static_cast<int> (jam::simd::countByte (bytes.data() + countedUpTo, lineStart - countedUpTo, static_cast<char> (Chars::newline)));
     countedUpTo = lineStart;
@@ -37,12 +37,13 @@ int MatchWriter::getLineNumber() const noexcept
     return countedLineNumber;
 }
 
-juce::Result MatchWriter::addMatch (const Pattern& pattern, size_t lineStart, size_t newlinePos)
+jam::Result MatchWriter::addMatch (const Pattern& pattern, size_t lineStart, size_t newlinePos)
 {
     static constexpr size_t initialCapacity { 16 * 1024 };
 
     if (output.isEmpty())
         output.reserve (std::min (bytes.size(), initialCapacity));
+
     const std::string_view line { TextDocument::getLine (bytes, lineStart, newlinePos) };
 
     if (isNumbered())
@@ -61,7 +62,7 @@ juce::Result MatchWriter::addMatch (const Pattern& pattern, size_t lineStart, si
 
     for (int index { 0 }; index < leadingCount; ++index)
     {
-        assert (firstLeadingStart > printedUpTo);
+        EXPECT (firstLeadingStart > printedUpTo);
         const std::string_view previousBytes { bytes.substr (printedUpTo, firstLeadingStart - 1 - printedUpTo) };
         const size_t previousNewlinePos { previousBytes.rfind (static_cast<char> (Chars::newline)) };
         firstLeadingStart = previousNewlinePos == std::string_view::npos ? printedUpTo : printedUpTo + previousNewlinePos + 1;
@@ -85,7 +86,7 @@ juce::Result MatchWriter::addMatch (const Pattern& pattern, size_t lineStart, si
     appendFormattedLine (matchLineNumber, line, static_cast<char> (Chars::colon));
     printedUpTo = newlinePos < bytes.size() ? newlinePos + 1 : bytes.size();
     printedLineNumber = matchLineNumber + 1;
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
 jam::String MatchWriter::removeOutput()
@@ -127,7 +128,7 @@ void MatchWriter::appendFormattedLine (int lineNumber, std::string_view line, ch
         jam::Codec::Utf8::appendEncoded (output, Chars::newline);
 }
 
-juce::Result MatchWriter::appendOnlyMatches (const Pattern& pattern, int lineNumber, std::string_view line)
+jam::Result MatchWriter::appendOnlyMatches (const Pattern& pattern, int lineNumber, std::string_view line)
 {
     size_t offset { 0 };
 
@@ -139,7 +140,7 @@ juce::Result MatchWriter::appendOnlyMatches (const Pattern& pattern, int lineNum
             return findResult;
 
         if (captures.size() == 0)
-            return juce::Result::ok();
+            return jam::Result::ok();
 
         const std::string_view matchText { *captures.at (0) };
         const size_t matchEnd { static_cast<size_t> (matchText.data() - line.data()) + matchText.size() };
@@ -154,7 +155,7 @@ juce::Result MatchWriter::appendOnlyMatches (const Pattern& pattern, int lineNum
         offset = matchText.empty() ? jam::RegExp::getNextPosition (line, matchEnd, true) : matchEnd;
     }
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
 size_t MatchWriter::appendContextLine (size_t lineStart, int lineNumber, char separator)

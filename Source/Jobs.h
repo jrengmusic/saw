@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 
 /** @brief Runs indexed work and dynamically generated work across a bounded set of threads.
  *
@@ -10,7 +10,7 @@ struct Jobs
     /** @brief Runs function once for each index in `[0, count)` and joins all workers.
      *
      *  Workers take the indexes from one atomic counter. The calling thread works too. The
-     *  worker count is `min(count, juce::SystemStats::getNumCpus())`. One item, or one worker,
+     *  worker count is `min(count, jam::SystemStats::getNumCpus())`. One item, or one worker,
      *  runs on the calling thread alone.
      *
      *  A thread that cannot start is not an error. The work then runs on the threads that did start.
@@ -25,7 +25,7 @@ struct Jobs
     template <typename Function>
     static void run (int count, Function&& function)
     {
-        jassert (count >= 0);
+        EXPECT (count >= 0);
 
         if (count == 1)
         {
@@ -33,7 +33,7 @@ struct Jobs
         }
         else if (count > 1)
         {
-            const int workerCount { std::min (count, juce::SystemStats::getNumCpus()) };
+            const int workerCount { std::min (count, jam::SystemStats::getNumCpus()) };
 
             if (workerCount <= 1)
             {
@@ -112,12 +112,12 @@ struct Jobs
          *
          *  @param item The item to add. It is moved into the slot.
          */
-        void add (Item item) noexcept
+        void add (Item item)
         {
             numPending.fetch_add (1, std::memory_order_relaxed);
             const auto [segment, offset] { getPosition (numAdded.fetch_add (1, std::memory_order_relaxed)) };
 
-            if (offset == 0)
+            if (offset == 0 and segment + 1 < maximumSegments)
                 addSegment (segment + 1);
 
             Slot* slots { segments.at (segment).load (std::memory_order_acquire) };
@@ -224,6 +224,7 @@ struct Jobs
          */
         void addSegment (size_t segment)
         {
+            EXPECT (segment < maximumSegments);
             storage.at (segment) = std::make_unique<Slot[]> (firstSegmentSize << segment);
             segments.at (segment).store (storage.at (segment).get(), std::memory_order_release);
         }
@@ -266,7 +267,7 @@ struct Jobs
     template <typename Item, typename Function>
     static void runRecursive (int workerCount, jam::Array<Item> firstItems, const Function& function)
     {
-        jassert (workerCount > 0);
+        EXPECT (workerCount > 0);
         Items<Item> items;
 
         for (auto& item : firstItems)
@@ -281,14 +282,7 @@ struct Jobs
 
 private:
     /** @brief Rethrows the failure of the lowest-numbered failed worker, when any worker failed. */
-    static void rethrowFailure (const jam::Array<std::exception_ptr>& failures)
-    {
-        for (const auto& failure : failures)
-        {
-            if (failure != nullptr)
-                std::rethrow_exception (failure);
-        }
-    }
+    static void rethrowFailure (const jam::Array<std::exception_ptr>& failures);
 
     /** @brief Takes items until none is pending, and starts further workers while items are waiting. */
     template <typename Item, typename Function>

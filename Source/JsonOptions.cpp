@@ -2,7 +2,7 @@
 #include "Stdio.h"
 #include "generated/Generated.h"
 
-static std::pair<juce::Result, int> getIndentValue (const Arguments& arguments)
+static std::pair<jam::Result, int> getIndentValue (const Arguments& arguments)
 {
     const auto [integerStatus, indentValue] { arguments.getInteger (Id::jsonIndentOption, 0, JsonOptions::defaultIndent) };
 
@@ -12,54 +12,28 @@ static std::pair<juce::Result, int> getIndentValue (const Arguments& arguments)
     if (indentValue > JsonOptions::maximumIndent)
         return { Stdio::fail (text::Diagnostics::failJsonIndentRange, JsonOptions::maximumIndent), JsonOptions::defaultIndent };
 
-    return { juce::Result::ok(), indentValue };
+    return { jam::Result::ok(), indentValue };
 }
 
-static std::pair<juce::Result, int> getCountValue (const Arguments& arguments, std::string_view option, int defaultValue)
+static std::pair<jam::Result, int> getCountValue (const Arguments& arguments, std::string_view option, int defaultValue)
 {
     return arguments.getInteger (option, 0, defaultValue);
 }
 
-static int getIndent (const Arguments& arguments)
+static jam::Result getFirstFailure (const jam::Result& argumentsStatus,
+                                    const jam::Result& indentStatus,
+                                    const jam::Result& skipStatus,
+                                    const jam::Result& takeStatus)
 {
-    const auto [indentStatus, indentValue] { getIndentValue (arguments) };
-    juce::ignoreUnused (indentStatus);
-    return indentValue;
-}
-
-static int getSkipCount (const Arguments& arguments)
-{
-    const auto [skipStatus, skipValue] { getCountValue (arguments, Id::jsonSkipOption, 0) };
-    juce::ignoreUnused (skipStatus);
-    return skipValue;
-}
-
-static int getTakeCount (const Arguments& arguments)
-{
-    const auto [takeStatus, takeValue] { getCountValue (arguments, Id::jsonTakeOption, Arguments::openRangeEnd) };
-    juce::ignoreUnused (takeStatus);
-    return takeValue;
-}
-
-static juce::Result getParseStatus (const Arguments& arguments)
-{
-    if (arguments.getStatus().failed())
-        return arguments.getStatus();
-
-    const auto [indentStatus, indentValue] { getIndentValue (arguments) };
-    juce::ignoreUnused (indentValue);
+    if (argumentsStatus.failed())
+        return argumentsStatus;
 
     if (indentStatus.failed())
         return indentStatus;
 
-    const auto [skipStatus, skipValue] { getCountValue (arguments, Id::jsonSkipOption, 0) };
-    juce::ignoreUnused (skipValue);
-
     if (skipStatus.failed())
         return skipStatus;
 
-    const auto [takeStatus, takeValue] { getCountValue (arguments, Id::jsonTakeOption, Arguments::openRangeEnd) };
-    juce::ignoreUnused (takeValue);
     return takeStatus;
 }
 
@@ -96,6 +70,17 @@ static std::string_view getFilterArgument (const Arguments& arguments)
 }
 
 JsonOptions::JsonOptions (const Arguments& arguments)
+    : JsonOptions { arguments,
+                    getIndentValue (arguments),
+                    getCountValue (arguments, Id::jsonSkipOption, 0),
+                    getCountValue (arguments, Id::jsonTakeOption, Arguments::openRangeEnd) }
+{
+}
+
+JsonOptions::JsonOptions (const Arguments& arguments,
+                          std::pair<jam::Result, int> indentParsed,
+                          std::pair<jam::Result, int> skipParsed,
+                          std::pair<jam::Result, int> takeParsed)
     : isNullInput { arguments.contains (Id::jsonNullInputOption) }
     , isRawInput { arguments.contains (Id::jsonRawInputOption) }
     , isSlurp { arguments.contains (Id::jsonSlurpOption) }
@@ -108,7 +93,7 @@ JsonOptions::JsonOptions (const Arguments& arguments)
     , isColourRequested { arguments.contains (Id::jsonColourOption) }
     , isMonochrome { arguments.contains (Id::jsonMonochromeOption) }
     , isTab { arguments.contains (Id::jsonTabOption) }
-    , indent { getIndent (arguments) }
+    , indent { indentParsed.second }
     , isStream { arguments.contains (Id::jsonStreamOption) or arguments.contains (Id::jsonStreamErrorsOption) }
     , isStreamErrors { arguments.contains (Id::jsonStreamErrorsOption) }
     , isSeq { arguments.contains (Id::jsonSeqOption) }
@@ -117,8 +102,8 @@ JsonOptions::JsonOptions (const Arguments& arguments)
     , isVersion { arguments.contains (Id::versionOption) }
     , isBuildConfiguration { arguments.contains (Id::jsonBuildConfigurationOption) }
     , isRunTests { arguments.contains (Id::jsonRunTestsOption) }
-    , skipCount { getSkipCount (arguments) }
-    , takeCount { getTakeCount (arguments) }
+    , skipCount { skipParsed.second }
+    , takeCount { takeParsed.second }
     , filterArgument { getFilterArgument (arguments) }
     , inputFiles { getInputFiles (arguments) }
     , stringArguments { getModePositionals (arguments, Id::jsonArgsOption) }
@@ -128,11 +113,11 @@ JsonOptions::JsonOptions (const Arguments& arguments)
     , argJsonNamedValues { arguments.getValues (Id::jsonArgJsonOption) }
     , slurpFileNamedValues { arguments.getValues (Id::jsonSlurpFileOption) }
     , rawFileNamedValues { arguments.getValues (Id::jsonRawFileOption) }
-    , status { getParseStatus (arguments) }
+    , status { getFirstFailure (arguments.getStatus(), indentParsed.first, skipParsed.first, takeParsed.first) }
 {
 }
 
-const juce::Result& JsonOptions::getStatus() const noexcept
+const jam::Result& JsonOptions::getStatus() const noexcept
 {
     return status;
 }

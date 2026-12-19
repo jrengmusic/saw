@@ -4,7 +4,7 @@
 
 static constexpr std::array<int, 5> valueCounts { 0, 1, 1, 2, 0 };
 
-Arguments::Arguments (juce::Span<const std::string_view> arguments,
+Arguments::Arguments (jam::Span<const std::string_view> arguments,
                       std::initializer_list<std::string_view> flagOptions,
                       std::initializer_list<std::string_view> valueOptions,
                       std::initializer_list<std::string_view> optionalValueOptions)
@@ -21,16 +21,16 @@ Arguments::Arguments (juce::Span<const std::string_view> arguments,
             optionList.add (std::pair<std::string_view, OptionType> { optionText, optionType });
 
     setParsedArguments (arguments,
-                        juce::Span<const std::pair<std::string_view, OptionType>> { optionList.data(), static_cast<size_t> (optionList.size()) },
+                        jam::Span<const std::pair<std::string_view, OptionType>> { optionList.data(), static_cast<size_t> (optionList.size()) },
                         Grammar::separated);
 }
 
-Arguments::Arguments (juce::Span<const std::string_view> arguments,
+Arguments::Arguments (jam::Span<const std::string_view> arguments,
                       std::initializer_list<std::pair<std::string_view, OptionType>> options,
                       Grammar grammar)
 {
     setParsedArguments (arguments,
-                        juce::Span<const std::pair<std::string_view, OptionType>> { options.begin(), options.size() },
+                        jam::Span<const std::pair<std::string_view, OptionType>> { options.begin(), options.size() },
                         grammar);
 }
 
@@ -51,7 +51,7 @@ std::string_view Arguments::getOptionName (std::string_view option)
     return option.substr (0, option.find (static_cast<char> (Chars::pipe)));
 }
 
-std::pair<juce::Result, juce::Range<int>> Arguments::getLineRange (std::string_view rangeText,
+std::pair<jam::Result, jam::Range<int>> Arguments::getLineRange (std::string_view rangeText,
                                                                    bool allowZeroStart)
 {
     const auto colonIndex { rangeText.find (static_cast<char> (Chars::colon)) };
@@ -61,7 +61,7 @@ std::pair<juce::Result, juce::Range<int>> Arguments::getLineRange (std::string_v
         const auto [isValid, lineNumber] { getParsedLineNumber (rangeText, allowZeroStart ? 0 : 1) };
 
         if (isValid and lineNumber < openRangeEnd)
-            return { juce::Result::ok(), juce::Range<int> (lineNumber, lineNumber + 1) };
+            return { jam::Result::ok(), jam::Range<int> (lineNumber, lineNumber + 1) };
 
         return { Stdio::fail (text::Diagnostics::failLineRangeInvalid, rangeText), {} };
     }
@@ -80,13 +80,13 @@ std::pair<juce::Result, juce::Range<int>> Arguments::getLineRange (std::string_v
     if (hasValidHalves and startValid and endValid)
     {
         const auto endExclusive { (postColon.empty() or endLine == openRangeEnd) ? openRangeEnd : endLine + 1 };
-        return { juce::Result::ok(), juce::Range<int> (startLine, endExclusive) };
+        return { jam::Result::ok(), jam::Range<int> (startLine, endExclusive) };
     }
 
     return { Stdio::fail (text::Diagnostics::failLineRangeInvalid, rangeText), {} };
 }
 
-const juce::Result& Arguments::getStatus() const noexcept
+const jam::Result& Arguments::getStatus() const noexcept
 {
     return status;
 }
@@ -123,15 +123,15 @@ std::string_view Arguments::getValueView (std::string_view option) const
     return values.empty() ? std::string_view {} : values.back();
 }
 
-juce::Span<const std::string_view> Arguments::getValues (std::string_view option) const
+jam::Span<const std::string_view> Arguments::getValues (std::string_view option) const
 {
     const auto valueEntry { matchedValues.find (option) };
 
     if (valueEntry != matchedValues.end())
     {
         const auto& [matchedOption, optionValues] { *valueEntry };
-        juce::ignoreUnused (matchedOption);
-        return juce::Span<const std::string_view> { optionValues.data(), static_cast<size_t> (optionValues.size()) };
+        jam::ignoreUnused (matchedOption);
+        return jam::Span<const std::string_view> { optionValues.data(), static_cast<size_t> (optionValues.size()) };
     }
 
     return {};
@@ -142,16 +142,16 @@ const jam::Array<std::string_view>& Arguments::getPositionals() const noexcept
     return positionals;
 }
 
-juce::Span<const std::string_view> Arguments::getPositionals (int firstIndex) const noexcept
+jam::Span<const std::string_view> Arguments::getPositionals (int firstIndex) const noexcept
 {
-    jassert (firstIndex >= 0 and firstIndex <= positionals.size());
-    return juce::Span<const std::string_view> { positionals.data() + firstIndex,
+    EXPECT (firstIndex >= 0 and firstIndex <= positionals.size());
+    return jam::Span<const std::string_view> { positionals.data() + firstIndex,
                                                 static_cast<size_t> (positionals.size() - firstIndex) };
 }
 
 std::string_view Arguments::getPositionalMode (int positionalIndex) const
 {
-    jassert (positionalIndex >= 0 and positionalIndex < positionalModes.size());
+    EXPECT (positionalIndex >= 0 and positionalIndex < positionalModes.size());
     return positionalModes.at (positionalIndex);
 }
 
@@ -166,16 +166,16 @@ std::optional<int> Arguments::getInteger (std::string_view text)
     return std::nullopt;
 }
 
-std::pair<juce::Result, int> Arguments::getInteger (std::string_view option, int minimumValue, int defaultValue) const
+std::pair<jam::Result, int> Arguments::getInteger (std::string_view option, int minimumValue, int defaultValue) const
 {
     if (not contains (option))
-        return { juce::Result::ok(), defaultValue };
+        return { jam::Result::ok(), defaultValue };
 
     const auto rawValue { getValueView (option) };
     const auto [isValid, parsedValue] { getParsedLineNumber (rawValue, minimumValue) };
 
     if (isValid)
-        return { juce::Result::ok(), parsedValue };
+        return { jam::Result::ok(), parsedValue };
 
     return { Stdio::fail (text::Diagnostics::failIntegerInvalid,
                           getOptionName (option),
@@ -184,12 +184,12 @@ std::pair<juce::Result, int> Arguments::getInteger (std::string_view option, int
              0 };
 }
 
-std::pair<juce::Result, juce::Range<int>> Arguments::getLineRangeFilter() const
+std::pair<jam::Result, jam::Range<int>> Arguments::getLineRangeFilter() const
 {
     if (contains (Id::linesOption))
         return getLineRange (getValueView (Id::linesOption), false);
 
-    return { juce::Result::ok(), juce::Range<int> (1, openRangeEnd) };
+    return { jam::Result::ok(), jam::Range<int> (1, openRangeEnd) };
 }
 
 bool Arguments::containsOption (const jam::Array<std::string_view>& matchedOptions, std::string_view option)
@@ -205,14 +205,14 @@ int Arguments::getOptionCount (const jam::Array<std::string_view>& matchedOption
 }
 
 std::optional<std::pair<std::string_view, Arguments::OptionType>> Arguments::getMatchingOption (std::string_view argument,
-                                                                                     juce::Span<const std::pair<std::string_view, OptionType>> options)
+                                                                                     jam::Span<const std::pair<std::string_view, OptionType>> options)
 {
     for (size_t optionIndex { 0 }; optionIndex < options.size(); ++optionIndex)
     {
-        const auto& [optionText, optionType] { options[optionIndex] };
+        const auto& [optionText, optionType] { options.at (optionIndex) };
 
         if (matchesOption (argument, optionText))
-            return options[optionIndex];
+            return options.at (optionIndex);
     }
 
     if (matchesOption (argument, Id::helpOption))
@@ -255,23 +255,23 @@ int Arguments::getValueCount (OptionType optionType)
     return valueCounts.at (static_cast<size_t> (optionType));
 }
 
-void Arguments::setParsedArguments (juce::Span<const std::string_view> arguments,
-                                    juce::Span<const std::pair<std::string_view, OptionType>> options,
+void Arguments::setParsedArguments (jam::Span<const std::string_view> arguments,
+                                    jam::Span<const std::pair<std::string_view, OptionType>> options,
                                     Grammar grammar)
 {
     int index { firstOptionIndex };
 
-    while (index < static_cast<int> (arguments.size()) and arguments[static_cast<size_t> (index)].compare (Chars::doubleDash) != 0)
-        index = addToken (arguments, index, arguments[static_cast<size_t> (index)], options, grammar);
+    while (index < static_cast<int> (arguments.size()) and arguments.at (static_cast<size_t> (index)).compare (Chars::doubleDash) != 0)
+        index = addToken (arguments, index, arguments.at (static_cast<size_t> (index)), options, grammar);
 
     for (int positionalIndex { index + 1 }; positionalIndex < static_cast<int> (arguments.size()); ++positionalIndex)
-        addPositional (arguments[static_cast<size_t> (positionalIndex)]);
+        addPositional (arguments.at (static_cast<size_t> (positionalIndex)));
 }
 
-int Arguments::addToken (juce::Span<const std::string_view> arguments,
+int Arguments::addToken (jam::Span<const std::string_view> arguments,
                          int index,
                          std::string_view token,
-                         juce::Span<const std::pair<std::string_view, OptionType>> options,
+                         jam::Span<const std::pair<std::string_view, OptionType>> options,
                          Grammar grammar)
 {
     const auto [optionText, attachedValue] { getSplitToken (token, grammar) };
@@ -283,10 +283,10 @@ int Arguments::addToken (juce::Span<const std::string_view> arguments,
     return addUnmatchedToken (arguments, index, token, options, grammar);
 }
 
-int Arguments::addUnmatchedToken (juce::Span<const std::string_view> arguments,
+int Arguments::addUnmatchedToken (jam::Span<const std::string_view> arguments,
                                   int index,
                                   std::string_view token,
-                                  juce::Span<const std::pair<std::string_view, OptionType>> options,
+                                  jam::Span<const std::pair<std::string_view, OptionType>> options,
                                   Grammar grammar)
 {
     const bool isShortFlagGroup { token.size() > 2
@@ -303,11 +303,11 @@ int Arguments::addUnmatchedToken (juce::Span<const std::string_view> arguments,
     return index + 1;
 }
 
-int Arguments::addShortLetter (juce::Span<const std::string_view> arguments,
+int Arguments::addShortLetter (jam::Span<const std::string_view> arguments,
                                int index,
                                std::string_view argument,
                                size_t letterIndex,
-                               juce::Span<const std::pair<std::string_view, OptionType>> options,
+                               jam::Span<const std::pair<std::string_view, OptionType>> options,
                                Grammar grammar)
 {
     const std::array<char, 2> letterToken { static_cast<char> (Chars::dash), argument.at (letterIndex) };
@@ -332,7 +332,7 @@ int Arguments::addShortLetter (juce::Span<const std::string_view> arguments,
     return addOption (arguments, index, *letterOption, argument, argument.substr (letterIndex + 1), grammar);
 }
 
-int Arguments::addOption (juce::Span<const std::string_view> arguments,
+int Arguments::addOption (jam::Span<const std::string_view> arguments,
                           int index,
                           std::pair<std::string_view, OptionType> option,
                           std::string_view token,
@@ -353,13 +353,13 @@ int Arguments::addOption (juce::Span<const std::string_view> arguments,
 }
 
 bool Arguments::isWithoutValue (std::pair<std::string_view, OptionType> option,
-                                juce::Span<const std::string_view> arguments,
+                                jam::Span<const std::string_view> arguments,
                                 int index,
                                 Grammar grammar) const
 {
     const auto& [optionText, optionType] { option };
     const bool isNextStdin { index + 1 < static_cast<int> (arguments.size())
-                             and matchesOption (arguments[static_cast<size_t> (index + 1)], Id::stdinOption) };
+                             and matchesOption (arguments.at (static_cast<size_t> (index + 1)), Id::stdinOption) };
     const bool isOptionalFlag { optionType == OptionType::optionalValue
                                 and (grammar == Grammar::attached or isNextStdin or contains (Id::stdinOption)) };
 
@@ -384,7 +384,7 @@ int Arguments::addAttachedValue (std::pair<std::string_view, OptionType> option,
     return addFailure (text::Diagnostics::failFlagUnknown, token, nextIndex);
 }
 
-int Arguments::addValues (juce::Span<const std::string_view> arguments,
+int Arguments::addValues (jam::Span<const std::string_view> arguments,
                           int index,
                           std::string_view option,
                           std::string_view token,
@@ -393,7 +393,7 @@ int Arguments::addValues (juce::Span<const std::string_view> arguments,
     if (index + valueCount < static_cast<int> (arguments.size()))
     {
         for (int valueOffset { 1 }; valueOffset <= valueCount; ++valueOffset)
-            addMatchedValue (option, arguments[static_cast<size_t> (index + valueOffset)]);
+            addMatchedValue (option, arguments.at (static_cast<size_t> (index + valueOffset)));
 
         return index + valueCount + 1;
     }
@@ -405,7 +405,7 @@ void Arguments::addMatchedValue (std::string_view option, std::string_view value
 {
     auto [valueEntry, isInserted] { matchedValues.try_emplace (option) };
     auto& [entryOption, entryValues] { *valueEntry };
-    juce::ignoreUnused (entryOption, isInserted);
+    jam::ignoreUnused (entryOption, isInserted);
     entryValues.add (value);
 }
 

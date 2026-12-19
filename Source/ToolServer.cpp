@@ -14,12 +14,12 @@ ToolServer::ToolServer()
     };
 }
 
-const juce::String ToolServer::getApplicationName()
+const jam::String ToolServer::getApplicationName()
 {
     return ProjectInfo::projectName;
 }
 
-const juce::String ToolServer::getApplicationVersion()
+const jam::String ToolServer::getApplicationVersion()
 {
     return ProjectInfo::versionString;
 }
@@ -29,7 +29,7 @@ bool ToolServer::moreThanOneInstanceAllowed()
     return true;
 }
 
-void ToolServer::initialise (const juce::String&)
+void ToolServer::initialise (const jam::String&)
 {
     server.start();
 }
@@ -38,7 +38,7 @@ void ToolServer::shutdown()
 {
 }
 
-void ToolServer::anotherInstanceStarted (const juce::String&)
+void ToolServer::anotherInstanceStarted (const jam::String&)
 {
 }
 
@@ -55,7 +55,7 @@ void ToolServer::resumed()
 {
 }
 
-void ToolServer::unhandledException (const std::exception*, const juce::String&, int)
+void ToolServer::unhandledException (const std::exception*, const jam::String&, int)
 {
 }
 
@@ -80,9 +80,7 @@ void ToolServer::runTool (const jam::String& requestId, const jam::JsonDocument&
 {
     const auto directory { document.getString (document.get (arguments, jam::Strings::getView (Id::directory.toString()))) };
 
-    const auto directoryPath { jam::String { directory }.toJuceString() };
-
-    if (juce::File::isAbsolutePath (directoryPath) and juce::File { directoryPath }.setAsCurrentWorkingDirectory())
+    if (jam::File::isAbsolutePath (directory) and jam::File { directory }.setAsCurrentWorkingDirectory())
     {
         const auto& argumentTokens { *document.getChildByToken (arguments, document.get (arguments, mcp::Member::arguments))->get<jam::Document::Tokens> (Id::tokens) };
         jam::Array<std::string_view> commandArguments;
@@ -91,13 +89,13 @@ void ToolServer::runTool (const jam::String& requestId, const jam::JsonDocument&
         for (int index { 0 }; index < argumentTokens.size(); ++index)
             commandArguments.add (document.getString (argumentTokens.at (index)));
 
-        const juce::Span<const std::string_view> span { commandArguments.data(), static_cast<size_t> (commandArguments.size()) };
+        const jam::Span<const std::string_view> span { commandArguments.data(), static_cast<size_t> (commandArguments.size()) };
         const Input::Source standardInput { document.contains (arguments, Id::standardInput) ? Input::Source { document.getString (document.get (arguments, Id::standardInput)) } : Input::Source { Input::NullDevice {} } };
         const auto commandResult { CommandLine::run (span, standardInput) };
 
         const auto& [exitCode, documents, failures, errorDocuments] { commandResult };
         static constexpr std::array<std::string_view, 3> statusValues { Id::okValue, Id::mismatchValue, Id::errorValue };
-        const auto statusText { statusValues.at (static_cast<size_t> (jam::Math::clip (exitCode, Stdio::exitSuccess, Stdio::exitError))) };
+        const auto statusText { statusValues.at (static_cast<size_t> (jam::clip (exitCode, Stdio::exitSuccess, Stdio::exitError))) };
         const auto applyOutput { [&documents = documents] (const auto& appendText)
         {
             for (const auto& outputDocument : documents)

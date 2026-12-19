@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "Paths.h"
 #include "Pattern.h"
 #include "Search.h"

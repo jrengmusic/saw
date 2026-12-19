@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "TextDocument.h"
 
 /** @brief Validates JSON patch schema, entry shapes, file bounds, line hashes, and edit conflicts.
@@ -24,11 +23,11 @@ struct PatchValidator : jam::JsonValidator
      *  @param entryIndices   Indexes of the entries of the root array that target @p targetDocument.
      *  @param targetDocument Loaded target text document against which entries are checked.
      *
-     *  @return `juce::Result::ok()` when all entries apply cleanly, or failure describing the conflict.
+     *  @return `jam::Result::ok()` when all entries apply cleanly, or failure describing the conflict.
      */
-    static juce::Result isValidForFile (const jam::JsonDocument& document,
-                                        const jam::Array<int>& entryIndices,
-                                        const TextDocument& targetDocument);
+    static jam::Result isValidForFile (const jam::JsonDocument& document,
+                                       const jam::Array<int>& entryIndices,
+                                       const TextDocument& targetDocument);
 
     /** @brief Returns the integer value of a number member of an entry.
      *
@@ -54,8 +53,8 @@ struct PatchValidator : jam::JsonValidator
      *
      *  @return The half-open range `[start, end)` of one-based line numbers.
      */
-    static juce::Range<int> getEntryLineRange (const jam::JsonDocument& document,
-                                               const jam::Document::Element& object);
+    static jam::Range<int> getEntryLineRange (const jam::JsonDocument& document,
+                                              const jam::Document::Element& object);
 
     /** @brief Returns the key that names the shape of an entry.
      *
@@ -68,5 +67,5 @@ struct PatchValidator : jam::JsonValidator
      *  @return The shape key, or a null Identifier when no single shape fits the entry.
      */
     static jam::Identifier getEntryShapeKey (const jam::JsonDocument& document,
-                                              const jam::Document::Element& object);
+                                             const jam::Document::Element& object);
 };

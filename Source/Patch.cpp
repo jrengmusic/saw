@@ -9,7 +9,7 @@
 #include "Transaction.h"
 #include "generated/Generated.h"
 
-static std::pair<juce::Result, std::unique_ptr<jam::JsonDocument>> getValidatedJsonDocument (std::string_view jsonBytes)
+static std::pair<jam::Result, std::unique_ptr<jam::JsonDocument>> getValidatedJsonDocument (std::string_view jsonBytes)
 {
     auto jsonDoc { jam::JsonDocument::read (jsonBytes) };
 
@@ -24,15 +24,15 @@ static std::pair<juce::Result, std::unique_ptr<jam::JsonDocument>> getValidatedJ
     if (validationStatus.failed())
         return { validationStatus, nullptr };
 
-    return { juce::Result::ok(), std::move (jsonDoc) };
+    return { jam::Result::ok(), std::move (jsonDoc) };
 }
 
-static std::tuple<jam::Strings, jam::Array<juce::File>, jam::Array<jam::Array<int>>> getGroupedEntries (const jam::JsonDocument& jsonDoc,
+static std::tuple<jam::Strings, jam::Array<jam::File>, jam::Array<jam::Array<int>>> getGroupedEntries (const jam::JsonDocument& jsonDoc,
                                                                                                         const jam::Document::Element& rootArray,
                                                                                                         const jam::Document::Tokens& entryTokens)
 {
     jam::Strings groupDisplayPaths;
-    jam::Array<juce::File> groupFiles;
+    jam::Array<jam::File> groupFiles;
     jam::Array<jam::Array<int>> groupEntryIndices;
     jam::HashMap<jam::String, int> groupIndexByCanonicalPath;
     jam::HashMap<std::string_view, int> groupIndexByPath;
@@ -43,7 +43,7 @@ static std::tuple<jam::Strings, jam::Array<juce::File>, jam::Array<jam::Array<in
         const auto filePath { jsonDoc.getString (jsonDoc.get (*entry, jam::Strings::getView (Id::file.toString()))) };
         const auto [pathEntry, isPathInserted] { groupIndexByPath.try_emplace (filePath, 0) };
         auto& [pathKey, pathGroupIndex] { *pathEntry };
-        juce::ignoreUnused (pathKey);
+        jam::ignoreUnused (pathKey);
 
         if (isPathInserted)
         {
@@ -168,7 +168,7 @@ static void setColumnLineText (jam::String& lineText,
                                const jam::Document::Element& rootArray,
                                const jam::Document::Tokens& entryTokens,
                                const jam::Array<int>& entryIndices,
-                               juce::Range<int> groupRange,
+                               jam::Range<int> groupRange,
                                std::string_view line)
 {
     lineText.clear();
@@ -194,15 +194,15 @@ static std::tuple<int, int, int> getEntryOrder (const jam::JsonDocument& jsonDoc
         return { getColumnLineNumber (jsonDoc, entry) - 1, 1, PatchValidator::getIntMember (jsonDoc, entry, Id::startCol) };
 
     const auto [start, length, insertedText] { getEntryChanges().get (PatchValidator::getEntryShapeKey (jsonDoc, entry), jsonDoc, entry, std::string_view {}) };
-    juce::ignoreUnused (insertedText);
+    jam::ignoreUnused (insertedText);
     return { start, length > 0 ? 1 : 0, 0 };
 }
 
-static juce::Result addTargetFile (Transaction& transaction,
+static jam::Result addTargetFile (Transaction& transaction,
                                    const jam::JsonDocument& jsonDoc,
                                    const jam::Document::Element& rootArray,
                                    const jam::Document::Tokens& entryTokens,
-                                   const juce::File& targetFile,
+                                   const jam::File& targetFile,
                                    std::string_view displayPath,
                                    const jam::Array<int>& entryIndices)
 {
@@ -245,7 +245,7 @@ static juce::Result addTargetFile (Transaction& transaction,
             {
                 const int groupEnd { getColumnGroupEnd (jsonDoc, rootArray, entryTokens, sortedIndices, position) };
                 const int lineNumber { getColumnLineNumber (jsonDoc, entry) };
-                setColumnLineText (lineText, jsonDoc, rootArray, entryTokens, sortedIndices, juce::Range<int> (position, groupEnd), targetDocument.getLine (lineNumber));
+                setColumnLineText (lineText, jsonDoc, rootArray, entryTokens, sortedIndices, jam::Range<int> (position, groupEnd), targetDocument.getLine (lineNumber));
                 addChange (lineNumber - 1, 1, std::string_view { lineText });
                 position = groupEnd;
             }
@@ -262,12 +262,12 @@ static juce::Result addTargetFile (Transaction& transaction,
     return transaction.addFile (targetFile, std::move (targetDoc), std::move (diff), entryIndices.size());
 }
 
-static juce::Result addGroupedFiles (Transaction& transaction,
+static jam::Result addGroupedFiles (Transaction& transaction,
                                      const jam::JsonDocument& jsonDoc,
                                      const jam::Document::Element& rootArray,
                                      const jam::Document::Tokens& entryTokens,
                                      const jam::Strings& groupDisplayPaths,
-                                     const jam::Array<juce::File>& groupFiles,
+                                     const jam::Array<jam::File>& groupFiles,
                                      const jam::Array<jam::Array<int>>& groupEntryIndices)
 {
     jam::Array<int> groupOrder;
@@ -290,7 +290,7 @@ static juce::Result addGroupedFiles (Transaction& transaction,
             return fileStatus;
     }
 
-    return juce::Result::ok();
+    return jam::Result::ok();
 }
 
 static Stdio::Output runTransaction (const Arguments& arguments, const jam::JsonDocument& jsonDoc)
@@ -350,7 +350,7 @@ static Stdio::Output runStandardInput (const Arguments& arguments, const Input::
     return runJson (arguments, standardInput->getBytes());
 }
 
-Arguments Patch::getArguments (juce::Span<const std::string_view> argumentList)
+Arguments Patch::getArguments (jam::Span<const std::string_view> argumentList)
 {
     return Arguments { argumentList, { Id::applyOption }, { Id::fileOption, Id::expectOption }, {} };
 }
