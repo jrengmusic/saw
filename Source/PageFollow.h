@@ -5,11 +5,11 @@
 /** @brief Single-process application that runs `saw page --follow` and `--follow-name`.
  *
  *  Prints the initial page output of one file, then watches its parent directory with
- *  `jam::File::Watcher` and streams appended bytes through `Stdio::write` until the output
+ *  `jam::FileWatcher` and streams appended bytes through `Stdio::write` until the output
  *  bound is reached or the process exits.
  */
 class PageFollow : public jam::ApplicationBase,
-                   private jam::File::Watcher::Listener
+                   private jam::FileWatcher::Listener
 {
 public:
     /** @brief Constructs an idle follow application. */
@@ -54,7 +54,7 @@ public:
      *  @param file  The changed file path.
      *  @param event The filesystem event kind.
      */
-    void fileChanged (const jam::File& file, jam::File::Watcher::Event event) override;
+    void fileChanged (const jam::File& file, jam::FileWatcher::Event event) override;
 
 private:
     /** @brief Prints the initial page output, opens the target stream, and starts watching. */
@@ -92,7 +92,7 @@ private:
     /** @brief True when `--follow-name` reopens on create, rename, or truncation. */
     bool isFollowingName { false };
     /** @brief Directory watcher delivering events for the target's parent folder. */
-    jam::File::Watcher watcher;
+    jam::FileWatcher watcher;
 
     JAM_DECLARE_NON_COPYABLE (PageFollow)
 };

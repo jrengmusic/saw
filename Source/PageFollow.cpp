@@ -61,6 +61,7 @@ void PageFollow::initialise (const jam::String&)
 
 void PageFollow::shutdown()
 {
+    watcher.removeListener (this);
 }
 
 void PageFollow::anotherInstanceStarted (const jam::String&)
@@ -107,15 +108,15 @@ void PageFollow::startFollowing (const Arguments& arguments, const jam::File& fi
     }
 }
 
-void PageFollow::fileChanged (const jam::File& file, jam::File::Watcher::Event event)
+void PageFollow::fileChanged (const jam::File& file, jam::FileWatcher::Event event)
 {
     if (file == target)
     {
-        const bool isReopening { isFollowingName and (event == jam::File::Watcher::fileCreated or event == jam::File::Watcher::fileRenamedNewName) };
+        const bool isReopening { isFollowingName and (event == jam::FileWatcher::Event::fileCreated or event == jam::FileWatcher::Event::fileRenamedNewName) };
 
         if (not isReopening or reopen())
         {
-            if ((isReopening or event == jam::File::Watcher::fileUpdated) and stream != nullptr and stream->openedOk())
+            if ((isReopening or event == jam::FileWatcher::Event::fileUpdated) and stream != nullptr and stream->openedOk())
                 writeAppended();
         }
     }
@@ -147,7 +148,12 @@ void PageFollow::writeAppended()
 jam::String PageFollow::readAppendedBytes()
 {
     static constexpr size_t maximumChunkSize { static_cast<size_t> (std::numeric_limits<int>::max()) };
-    const size_t expectedSize { static_cast<size_t> (stream->getTotalLength() - offset) };
+    const int64_t remainingLength { stream->getTotalLength() - offset };
+
+    if (remainingLength <= 0)
+        return jam::String {};
+
+    const size_t expectedSize { static_cast<size_t> (remainingLength) };
     jam::String bytes;
     bytes.resize (expectedSize);
     stream->setPosition (offset);
@@ -155,7 +161,7 @@ jam::String PageFollow::readAppendedBytes()
 
     while (totalRead < expectedSize)
     {
-        const int chunkSize { static_cast<int> (std::min (expectedSize - totalRead, maximumChunkSize)) };
+        const int chunkSize { static_cast<int> (jam::Utilities::findMinimum (expectedSize - totalRead, maximumChunkSize)) };
         const int count { stream->read (bytes.rawData() + totalRead, chunkSize) };
 
         if (count <= 0)

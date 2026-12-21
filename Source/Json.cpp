@@ -769,7 +769,7 @@ static void replaceRunDocument (std::unique_ptr<jam::JsonDocument>& run, jam::Js
     registry.try_emplace (run->getRoot(), run.get());
 }
 
-static void loadNextSource (const JsonOptions& options, const Input::Source& source, int& nextSource, jam::Array<std::unique_ptr<Input>>& inputs, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonDocument::Registry& registry, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures, jam::Array<jam::JsonDocument*>& pendingErrors, int& inputCode)
+static int loadNextSource (const JsonOptions& options, const Input::Source& source, int& nextSource, jam::Array<std::unique_ptr<Input>>& inputs, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonDocument::Registry& registry, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures, jam::Array<jam::JsonDocument*>& pendingErrors)
 {
     const int firstDocument { documents.size() };
     const auto [status, code] { loadSourceAt (options, nextSource, source, inputs, documents, values, names, failures, pendingErrors) };
@@ -779,8 +779,10 @@ static void loadNextSource (const JsonOptions& options, const Input::Source& sou
     if (status.failed())
     {
         failures.add (status);
-        inputCode = code;
+        return code;
     }
+
+    return Stdio::exitSuccess;
 }
 
 static jam::JsonDocument::Input getInputFunction (const JsonOptions& options, const Input::Source& source, jam::Array<std::unique_ptr<Input>>& inputs, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonDocument::Registry& registry, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures, jam::Array<jam::JsonDocument*>& pendingErrors, int& inputCode, int& nextSource, int& nextValue)
@@ -788,8 +790,7 @@ static jam::JsonDocument::Input getInputFunction (const JsonOptions& options, co
     return [&options, &source, &inputs, &documents, &registry, &values, &names, &failures, &pendingErrors, &inputCode, &nextSource, &nextValue] () -> std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>
     {
         while (nextValue == values.size() and nextSource < getSourceCount (options) and inputCode == Stdio::exitSuccess)
-            loadNextSource (options, source, nextSource, inputs, documents, registry, values, names, failures, pendingErrors, inputCode);
-
+            inputCode = loadNextSource (options, source, nextSource, inputs, documents, registry, values, names, failures, pendingErrors);
         if (nextValue < values.size())
         {
             ++nextValue;
@@ -831,17 +832,18 @@ static jam::JsonDocument::Emit getEmitFunction (const JsonOptions& options, cons
     };
 }
 
-static std::optional<int> applyProgram (jam::JsonDocument& target, jam::JsonDocument& program, jam::Document::Element& valueContainer, const jam::Document::Token& value, std::string_view location, const jam::JsonDocument::Emit& writeValue, const jam::JsonDocument::Input& getInput, const jam::JsonDocument::Message& addMessage, const jam::JsonDocument::FileName& getFileName, const jam::JsonDocument::ModuleFile& getModuleFile, jam::JsonDocument& variables, jam::JsonDocument::Registry& registry, jam::Array<jam::Result>& failures, int& runtimeFailureCount)
+static std::pair<std::optional<int>, int> applyProgram (jam::JsonDocument& target, jam::JsonDocument& program, jam::Document::Element& valueContainer, const jam::Document::Token& value, std::string_view location, const jam::JsonDocument::Emit& writeValue, const jam::JsonDocument::Input& getInput, const jam::JsonDocument::Message& addMessage, const jam::JsonDocument::FileName& getFileName, const jam::JsonDocument::ModuleFile& getModuleFile, jam::JsonDocument& variables, jam::JsonDocument::Registry& registry, jam::Array<jam::Result>& failures)
 {
     const auto [result, code] { target.applyToResults (program, valueContainer, value, registry, variables, getInput, addMessage, getFileName, getModuleFile, writeValue) };
+    int failedDelta { 0 };
 
     if (result.failed())
     {
-        ++runtimeFailureCount;
+        failedDelta = 1;
         failures.add (getRuntimeFailure (result, location));
     }
 
-    return code;
+    return { code, failedDelta };
 }
 
 static void addStreamErrorEvent (jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& events, jam::JsonDocument& eventDocument, const jam::JsonDocument& errorDocument)
@@ -894,7 +896,9 @@ static jam::JsonDocument::Input getStreamInputFunction (const jam::JsonDocument:
                     events.add ({ &eventDocument, &valueContainer, &value });
                     return true;
                 } };
-                applyProgram (eventDocument, streamFilter, *inputContainer, *token, location, collect, [] () -> std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*> { return { nullptr, nullptr, nullptr }; }, addMessage, getFileName, getModuleFile, variables, registry, failures, runtimeFailureCount);
+                const auto [streamCode, failedDelta] { applyProgram (eventDocument, streamFilter, *inputContainer, *token, location, collect, [] () -> std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*> { return { nullptr, nullptr, nullptr }; }, addMessage, getFileName, getModuleFile, variables, registry, failures) };
+                jam::ignoreUnused (streamCode);
+                runtimeFailureCount += failedDelta;
             }
             else if (not pendingErrors.isEmpty())
             {
@@ -926,13 +930,15 @@ static std::optional<int> runInputValue (jam::JsonDocument& filter, std::unique_
     const auto [inputDocument, inputContainer, token] { input };
     const auto location { getValueLocation (*inputDocument, *token, getFileName()) };
     replaceRunDocument (run, registry);
-    return applyProgram (*run, filter, *inputContainer, *token, location, emit, getInput, addMessage, getFileName, getModuleFile, variables, registry, failures, runtimeFailureCount);
+    const auto [code, failedDelta] { applyProgram (*run, filter, *inputContainer, *token, location, emit, getInput, addMessage, getFileName, getModuleFile, variables, registry, failures) };
+    runtimeFailureCount += failedDelta;
+    return code;
 }
 
 static void loadSlurpedInput (const JsonOptions& options, const Input::Source& source, jam::Array<std::unique_ptr<Input>>& inputs, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonDocument::Registry& registry, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures, jam::Array<jam::JsonDocument*>& pendingErrors, int& inputCode, int& nextSource)
 {
     while (nextSource < getSourceCount (options) and inputCode == Stdio::exitSuccess)
-        loadNextSource (options, source, nextSource, inputs, documents, registry, values, names, failures, pendingErrors, inputCode);
+        inputCode = loadNextSource (options, source, nextSource, inputs, documents, registry, values, names, failures, pendingErrors);
 
     const int firstSlurpDocument { documents.size() };
     values = getSlurpedValues (options, documents, values);
@@ -971,7 +977,8 @@ static Stdio::Output runCompiled (const JsonOptions& options, const Input::Sourc
     const auto rawInput { getInputFunction (options, source, inputs, documents, registry, values, names, failures, pendingErrors, inputCode, nextSource, nextValue) };
     const auto getFileName { getFileNameFunction (names, nextValue) };
     const auto addMessage { getMessageFunction (errorText) };
-    const auto getInput { options.isStream ? getStreamInputFunction (rawInput, streamFilter, variables, getFileName, getModuleFile, addMessage, failures, runtimeFailureCount, documents, registry, events, pendingErrors, nextEvent) : rawInput };
+    const auto streamInput { options.isStream ? getStreamInputFunction (rawInput, streamFilter, variables, getFileName, getModuleFile, addMessage, failures, runtimeFailureCount, documents, registry, events, pendingErrors, nextEvent) : jam::JsonDocument::Input {} };
+    const auto& getInput { options.isStream ? streamInput : rawInput };
     const auto emit { getEmitFunction (options, registry, writer, buffer, isLastValueTruthy) };
 
     if (options.isSlurp)
