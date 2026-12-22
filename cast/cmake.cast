@@ -105,7 +105,7 @@ elseif(WIN32)
     endif()
 endif()
 
-set(CAST_USER_MODULE_PATH ":::userModulePath:::")
+set(CAST_MODULE_PATH ":::modulePath:::")
 
 find_package(Threads REQUIRED)
 
@@ -119,7 +119,7 @@ find_package(Threads REQUIRED)
 
 :::module-libraries:::
 
-message(STATUS "CAST: user modules added from :::userModulePath:::")
+message(STATUS "CAST: user modules added from :::modulePath:::")
 
 :::console-app:::
 
