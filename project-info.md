@@ -91,6 +91,7 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 | root         | name                       | dependencies                                         | description                                                                                           |
 +==============+============================+======================================================+=======================================================================================================+
 | @module-path | jam_core                   | Threads::Threads                                     | JAM Core                                                                                              |
+| @module-path | jam_json_filter            | jam_core                                             | jq filter language: parse, validate and run a program over jam::JsonDocument trees                    |
 | @module-path | jam_cryptography           | jam_core                                             | SHA-256 and cryptographic hashing utilities                                                           |
 | @module-path | jam_events                 | jam_core                                             | Clean-room MessageManager, Timer, MessageUpdater, ChangeBroadcaster, and IPC                          |
 | @module-path | jam_data_structures        | jam_core jam_events                                  | Properties tree, lock-free Parameters, and the Model over both                                        |
@@ -127,18 +128,17 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 
 ## macro
 
-+--------------------+---------------------------------------------------+-------------------------------------------------+
-| name               | value                                             | description                                     |
-+====================+===================================================+=================================================+
-| win32LeanAndMean   | `$<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN=1>` | Exclude rarely used Windows headers             |
-| nominmax           | `$<$<PLATFORM_ID:Windows>:NOMINMAX=1>`            | No Windows min/max macros                       |
-| win32Ie            | `$<$<PLATFORM_ID:Windows>:_WIN32_IE=0x0A00>`      | Windows IE platform version                     |
-| haveFreetype       | HAVE_FREETYPE                                     | FreeType font backend, consumed by jam_graphics |
-| haveUnistdH        | `$<$<NOT:$<PLATFORM_ID:Windows>>:HAVE_UNISTD_H>`  | POSIX unistd.h present, non-Windows             |
-| jamUsingJsonFilter | JAM_USING_JSON_FILTER=1                           | JAM json filter, program, and automaton         |
-| debugConfig        | `$<$<CONFIG:Debug>:DEBUG=1;_DEBUG=1>`             | Enable JAM_DEBUG in Debug builds                |
-| releaseConfig      | `$<$<NOT:$<CONFIG:Debug>>:NDEBUG=1>`              | Disable assertions in Release builds            |
-+--------------------+---------------------------------------------------+-------------------------------------------------+
++------------------+---------------------------------------------------+-------------------------------------------------+
+| name             | value                                             | description                                     |
++==================+===================================================+=================================================+
+| win32LeanAndMean | `$<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN=1>` | Exclude rarely used Windows headers             |
+| nominmax         | `$<$<PLATFORM_ID:Windows>:NOMINMAX=1>`            | No Windows min/max macros                       |
+| win32Ie          | `$<$<PLATFORM_ID:Windows>:_WIN32_IE=0x0A00>`      | Windows IE platform version                     |
+| haveFreetype     | HAVE_FREETYPE                                     | FreeType font backend, consumed by jam_graphics |
+| haveUnistdH      | `$<$<NOT:$<PLATFORM_ID:Windows>>:HAVE_UNISTD_H>`  | POSIX unistd.h present, non-Windows             |
+| debugConfig      | `$<$<CONFIG:Debug>:DEBUG=1;_DEBUG=1>`             | Enable JAM_DEBUG in Debug builds                |
+| releaseConfig    | `$<$<NOT:$<CONFIG:Debug>>:NDEBUG=1>`              | Disable assertions in Release builds            |
++------------------+---------------------------------------------------+-------------------------------------------------+
 
 ## include
 

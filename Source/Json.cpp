@@ -18,6 +18,8 @@ static constexpr int firstColumn { 1 };
 static constexpr int streamLineCount { 1 };
 static constexpr size_t numPairValues { 2 };
 
+using InputValue = std::invoke_result_t<const jam::JsonFilterResults::Input&>;
+
 static jam::String getLine (std::string_view line)
 {
     jam::String text;
@@ -118,7 +120,7 @@ static std::optional<jam::File> getModuleFile (const JsonOptions& options, std::
     return std::nullopt;
 }
 
-static jam::JsonDocument::ModuleFile getModuleFileFunction (const JsonOptions& options)
+static jam::JsonFilterDocument::ModuleFile getModuleFileFunction (const JsonOptions& options)
 {
     return [&options] (std::string_view relativePath, std::string_view extension, const jam::Array<jam::File>& searchDirectories)
     {
@@ -205,7 +207,7 @@ static std::unique_ptr<jam::JsonDocument> getSourceDocument (const JsonOptions& 
     return jam::JsonDocument::readValues (bytes, true, firstLine, firstColumn, options.isStream and not options.isSlurp);
 }
 
-static void addDocumentValues (jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::JsonDocument& document, std::string_view name)
+static void addDocumentValues (jam::Array<InputValue>& values, jam::Array<std::string_view>& names, jam::JsonDocument& document, std::string_view name)
 {
     document.applyToValues ([&values, &names, &document, name] (jam::Document::Element& valueContainer, const jam::Document::Token& value)
     {
@@ -235,7 +237,7 @@ static std::optional<jam::Result> getRecordFailure (const jam::JsonDocument& doc
     return std::nullopt;
 }
 
-static void addRecordDocument (std::string_view record, int line, int column, std::string_view name, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures)
+static void addRecordDocument (std::string_view record, int line, int column, std::string_view name, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<InputValue>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures)
 {
     auto document { jam::JsonDocument::readValues (record, true, line, column, false) };
 
@@ -248,7 +250,7 @@ static void addRecordDocument (std::string_view record, int line, int column, st
     }
 }
 
-static void addRecordDocuments (std::string_view bytes, std::string_view name, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures)
+static void addRecordDocuments (std::string_view bytes, std::string_view name, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<InputValue>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures)
 {
     const size_t firstSeparator { jam::simd::findByte (bytes.data(), bytes.size(), 0, recordSeparator) };
     const auto outside { bytes.substr (0, firstSeparator) };
@@ -278,10 +280,10 @@ static void addRecordDocuments (std::string_view bytes, std::string_view name, j
     }
 }
 
-static jam::Result addStreamDocument (const JsonOptions& options, jam::String& tail, bool isFinal, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::JsonDocument*>& pendingErrors)
+static std::pair<jam::Result, jam::String> addStreamDocument (const JsonOptions& options, jam::String bytes, bool isFinal, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<InputValue>& values, jam::Array<std::string_view>& names, jam::Array<jam::JsonDocument*>& pendingErrors)
 {
-    auto document { jam::JsonDocument::readValues (std::move (tail), isFinal, firstLine, firstColumn, options.isStream and not options.isSlurp) };
-    tail = jam::String { document->getSource().substr (document->getConsumedLength()) };
+    auto document { jam::JsonDocument::readValues (std::move (bytes), isFinal, firstLine, firstColumn, options.isStream and not options.isSlurp) };
+    jam::String tail { document->getSource().substr (document->getConsumedLength()) };
     const auto status { document->getValueResult() };
     addDocumentValues (values, names, *document, std::string_view {});
 
@@ -289,10 +291,10 @@ static jam::Result addStreamDocument (const JsonOptions& options, jam::String& t
         pendingErrors.add (document.get());
 
     documents.add (std::move (document));
-    return status;
+    return { status, std::move (tail) };
 }
 
-static std::pair<jam::Result, int> readStreamSource (const JsonOptions& options, const Input::Source& source, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::JsonDocument*>& pendingErrors)
+static std::pair<jam::Result, int> readStreamSource (const JsonOptions& options, const Input::Source& source, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<InputValue>& values, jam::Array<std::string_view>& names, jam::Array<jam::JsonDocument*>& pendingErrors)
 {
     jam::String tail;
     auto [chunkStatus, chunk] { Input::create (source, streamLineCount) };
@@ -300,7 +302,8 @@ static std::pair<jam::Result, int> readStreamSource (const JsonOptions& options,
     while (chunkStatus.wasOk() and not chunk->getBytes().empty())
     {
         jam::String::appendBytes (tail, chunk->getBytes());
-        const auto status { addStreamDocument (options, tail, false, documents, values, names, pendingErrors) };
+        auto [status, nextTail] { addStreamDocument (options, std::move (tail), false, documents, values, names, pendingErrors) };
+        tail = std::move (nextTail);
 
         if (status.failed())
             return options.isStreamErrors ? std::pair<jam::Result, int> { jam::Result::ok(), Stdio::exitSuccess } : getReadResult (status);
@@ -313,7 +316,7 @@ static std::pair<jam::Result, int> readStreamSource (const JsonOptions& options,
     if (chunkStatus.failed())
         return { chunkStatus, JsonOptions::exitInputOpen };
 
-    const auto status { addStreamDocument (options, tail, true, documents, values, names, pendingErrors) };
+    const auto [status, unreadText] { addStreamDocument (options, std::move (tail), true, documents, values, names, pendingErrors) };
 
     if (options.isStreamErrors and status.failed())
         return { jam::Result::ok(), Stdio::exitSuccess };
@@ -321,7 +324,7 @@ static std::pair<jam::Result, int> readStreamSource (const JsonOptions& options,
     return getReadResult (status);
 }
 
-static std::pair<jam::Result, int> readSource (const JsonOptions& options, std::string_view name, const Input::Source& source, jam::Array<std::unique_ptr<Input>>& inputs, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures, jam::Array<jam::JsonDocument*>& pendingErrors)
+static std::pair<jam::Result, int> readSource (const JsonOptions& options, std::string_view name, const Input::Source& source, jam::Array<std::unique_ptr<Input>>& inputs, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<InputValue>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures, jam::Array<jam::JsonDocument*>& pendingErrors)
 {
     if (options.isStream and not options.isRawInput and name.empty() and Input::isStream (source))
         return readStreamSource (options, source, documents, values, names, pendingErrors);
@@ -353,7 +356,7 @@ static std::pair<jam::Result, int> readSource (const JsonOptions& options, std::
     return status;
 }
 
-static std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*> getSlurpValue (const JsonOptions& options, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, const jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values)
+static InputValue getSlurpValue (const JsonOptions& options, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, const jam::Array<InputValue>& values)
 {
     documents.add (getEmptyDocument());
     auto& slurp { *documents.last() };
@@ -590,18 +593,10 @@ static jam::Strings getVariableNames (jam::JsonDocument& variables)
 
     variables.applyToMembers (getVariableObject (variables), [&names] (std::string_view name, jam::Document::Element&, const jam::Document::Token&)
     {
-        names.add (jam::JsonDocument::getVariableName (name));
+        names.add (jam::JsonFilterDocument::getVariableName (name));
     });
 
     return names;
-}
-
-static bool isTruthy (const jam::JsonDocument& document, const jam::Document::Token& value)
-{
-    if (value.type == map::JsonTokenType::boolean)
-        return document.getBoolean (value);
-
-    return value.type != map::JsonTokenType::null;
 }
 
 static jam::Array<std::string_view> getColourPieces (std::string_view spec)
@@ -657,15 +652,15 @@ static jam::JsonWriter getWriter (const JsonOptions& options, const std::array<s
     return jam::JsonWriter { formatOptions, options.indent, options.isTab, options.isSortedKeys, isKeepingNumbers, Stdio::newline, colours };
 }
 
-static void appendResult (jam::OutputStream& output, const JsonOptions& options, const jam::JsonWriter& writer, jam::JsonDocument::Documents documents, const jam::Document::Element& valueContainer, const jam::Document::Token& value)
+static void appendResult (jam::OutputStream& output, const JsonOptions& options, const jam::JsonWriter& writer, jam::JsonFilterResults::Documents documents, const jam::Document::Element& valueContainer, const jam::Document::Token& value)
 {
     if (options.isSeq)
         output.writeByte (recordSeparator);
 
     if (options.isRawOutput and value.type == map::JsonTokenType::string)
-        jam::String::appendBytes (output, jam::JsonDocument::getDocument (valueContainer, documents).getString (value));
+        jam::String::appendBytes (output, jam::JsonFilterResults::getDocument (valueContainer, documents).getString (value));
     else
-        writer.appendValue (output, documents, valueContainer, value);
+        jam::JsonFilterResults::appendValue (output, writer, documents, valueContainer, value);
 
     if (options.isRawOutput0)
         output.writeByte (nullByte);
@@ -727,15 +722,15 @@ static int getExitCode (const JsonOptions& options, std::optional<int> haltCode,
     return Stdio::exitSuccess;
 }
 
-static std::pair<jam::Result, int> loadSourceAt (const JsonOptions& options, int index, const Input::Source& source, jam::Array<std::unique_ptr<Input>>& inputs, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures, jam::Array<jam::JsonDocument*>& pendingErrors)
+static std::pair<jam::Result, int> loadSourceAt (const JsonOptions& options, int index, const Input::Source& source, jam::Array<std::unique_ptr<Input>>& inputs, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<InputValue>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures, jam::Array<jam::JsonDocument*>& pendingErrors)
 {
     const auto name { options.inputFiles.isEmpty() ? std::string_view {} : options.inputFiles.at (index) };
     return readSource (options, name, source, inputs, documents, values, names, failures, pendingErrors);
 }
 
-static jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>> getSlurpedValues (const JsonOptions& options, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, const jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values)
+static jam::Array<InputValue> getSlurpedValues (const JsonOptions& options, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, const jam::Array<InputValue>& values)
 {
-    jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>> slurped;
+    jam::Array<InputValue> slurped;
     slurped.add (getSlurpValue (options, documents, values));
     return slurped;
 }
@@ -748,32 +743,33 @@ static int getSourceCount (const JsonOptions& options)
     return options.inputFiles.size();
 }
 
-static void addSourceDocuments (const jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonDocument::Registry& registry, int firstIndex)
+static void addSourceDocuments (const jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonFilterResults::Registry& registry, int firstIndex)
 {
     for (int index { firstIndex }; index < documents.size(); ++index)
         registry.try_emplace (documents.at (index)->getRoot(), documents.at (index).get());
 }
 
-static jam::JsonDocument& addEmptyDocument (jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonDocument::Registry& registry)
+static jam::JsonFilterResults& addEmptyDocument (jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonFilterResults::Registry& registry)
 {
-    documents.add (getEmptyDocument());
+    auto document { std::make_unique<jam::JsonFilterResults>() };
+    auto& emptyDocument { *document };
+    documents.add (std::move (document));
     addSourceDocuments (documents, registry, documents.size() - 1);
-    return *documents.at (documents.size() - 1);
+    return emptyDocument;
 }
 
-static void replaceRunDocument (std::unique_ptr<jam::JsonDocument>& run, jam::JsonDocument::Registry& registry)
+static void replaceRunDocument (std::unique_ptr<jam::JsonFilterResults>& run, jam::JsonFilterResults::Registry& registry)
 {
     registry.erase (run->getRoot());
 
-    run = getEmptyDocument();
+    run = std::make_unique<jam::JsonFilterResults>();
     registry.try_emplace (run->getRoot(), run.get());
 }
 
-static int loadNextSource (const JsonOptions& options, const Input::Source& source, int& nextSource, jam::Array<std::unique_ptr<Input>>& inputs, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonDocument::Registry& registry, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures, jam::Array<jam::JsonDocument*>& pendingErrors)
+static int loadNextSource (const JsonOptions& options, const Input::Source& source, int nextSource, jam::Array<std::unique_ptr<Input>>& inputs, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonFilterResults::Registry& registry, jam::Array<InputValue>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures, jam::Array<jam::JsonDocument*>& pendingErrors)
 {
     const int firstDocument { documents.size() };
     const auto [status, code] { loadSourceAt (options, nextSource, source, inputs, documents, values, names, failures, pendingErrors) };
-    ++nextSource;
     addSourceDocuments (documents, registry, firstDocument);
 
     if (status.failed())
@@ -785,12 +781,16 @@ static int loadNextSource (const JsonOptions& options, const Input::Source& sour
     return Stdio::exitSuccess;
 }
 
-static jam::JsonDocument::Input getInputFunction (const JsonOptions& options, const Input::Source& source, jam::Array<std::unique_ptr<Input>>& inputs, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonDocument::Registry& registry, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures, jam::Array<jam::JsonDocument*>& pendingErrors, int& inputCode, int& nextSource, int& nextValue)
+static jam::JsonFilterResults::Input getInputFunction (const JsonOptions& options, const Input::Source& source, jam::Array<std::unique_ptr<Input>>& inputs, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonFilterResults::Registry& registry, jam::Array<InputValue>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures, jam::Array<jam::JsonDocument*>& pendingErrors, int& inputCode, int& nextSource, int& nextValue)
 {
-    return [&options, &source, &inputs, &documents, &registry, &values, &names, &failures, &pendingErrors, &inputCode, &nextSource, &nextValue] () -> std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>
+    return [&options, &source, &inputs, &documents, &registry, &values, &names, &failures, &pendingErrors, &inputCode, &nextSource, &nextValue] () -> InputValue
     {
         while (nextValue == values.size() and nextSource < getSourceCount (options) and inputCode == Stdio::exitSuccess)
+        {
             inputCode = loadNextSource (options, source, nextSource, inputs, documents, registry, values, names, failures, pendingErrors);
+            ++nextSource;
+        }
+
         if (nextValue < values.size())
         {
             ++nextValue;
@@ -801,7 +801,7 @@ static jam::JsonDocument::Input getInputFunction (const JsonOptions& options, co
     };
 }
 
-static jam::JsonDocument::FileName getFileNameFunction (const jam::Array<std::string_view>& names, const int& nextValue)
+static jam::JsonFilterResults::FileName getFileNameFunction (const jam::Array<std::string_view>& names, const int& nextValue)
 {
     return [&names, &nextValue] () -> std::optional<std::string_view>
     {
@@ -812,7 +812,7 @@ static jam::JsonDocument::FileName getFileNameFunction (const jam::Array<std::st
     };
 }
 
-static jam::JsonDocument::Message getMessageFunction (jam::String& errorText)
+static jam::JsonFilterResults::Message getMessageFunction (jam::String& errorText)
 {
     return [&errorText] (std::string_view message)
     {
@@ -820,19 +820,19 @@ static jam::JsonDocument::Message getMessageFunction (jam::String& errorText)
     };
 }
 
-static jam::JsonDocument::Emit getEmitFunction (const JsonOptions& options, const jam::JsonDocument::Registry& registry, const jam::JsonWriter& writer, jam::MemoryOutputStream& buffer, std::optional<bool>& isLastValueTruthy)
+static jam::JsonFilterResults::Emit getEmitFunction (const JsonOptions& options, const jam::JsonFilterResults::Registry& registry, const jam::JsonWriter& writer, jam::MemoryOutputStream& buffer, std::optional<bool>& isLastValueTruthy)
 {
     return [&options, &registry, &writer, &buffer, &isLastValueTruthy] (jam::Document::Element& valueContainer, const jam::Document::Token& value) -> bool
     {
-        const jam::JsonDocument::Documents view { registry };
-        const auto [targetContainer, target] { jam::JsonDocument::getDocument (valueContainer, view).getValue (valueContainer, value) };
-        isLastValueTruthy = isTruthy (jam::JsonDocument::getDocument (*targetContainer, view), *target);
+        const jam::JsonFilterResults::Documents view { registry };
+        const auto [targetContainer, target] { jam::JsonFilterResults::getDocument (valueContainer, view).getValue (valueContainer, value) };
+        isLastValueTruthy = jam::JsonFilterResults::isTruthy (view, *targetContainer, *target);
         appendResult (buffer, options, writer, view, valueContainer, value);
         return true;
     };
 }
 
-static std::pair<std::optional<int>, int> applyProgram (jam::JsonDocument& target, jam::JsonDocument& program, jam::Document::Element& valueContainer, const jam::Document::Token& value, std::string_view location, const jam::JsonDocument::Emit& writeValue, const jam::JsonDocument::Input& getInput, const jam::JsonDocument::Message& addMessage, const jam::JsonDocument::FileName& getFileName, const jam::JsonDocument::ModuleFile& getModuleFile, jam::JsonDocument& variables, jam::JsonDocument::Registry& registry, jam::Array<jam::Result>& failures)
+static std::pair<std::optional<int>, int> applyProgram (jam::JsonFilterResults& target, jam::JsonFilterDocument& program, jam::Document::Element& valueContainer, const jam::Document::Token& value, std::string_view location, const jam::JsonFilterResults::Emit& writeValue, const jam::JsonFilterResults::Input& getInput, const jam::JsonFilterResults::Message& addMessage, const jam::JsonFilterResults::FileName& getFileName, const jam::JsonFilterDocument::ModuleFile& getModuleFile, jam::JsonDocument& variables, jam::JsonFilterResults::Registry& registry, jam::Array<jam::Result>& failures)
 {
     const auto [result, code] { target.applyToResults (program, valueContainer, value, registry, variables, getInput, addMessage, getFileName, getModuleFile, writeValue) };
     int failedDelta { 0 };
@@ -846,7 +846,7 @@ static std::pair<std::optional<int>, int> applyProgram (jam::JsonDocument& targe
     return { code, failedDelta };
 }
 
-static void addStreamErrorEvent (jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& events, jam::JsonDocument& eventDocument, const jam::JsonDocument& errorDocument)
+static void addStreamErrorEvent (jam::Array<InputValue>& events, jam::JsonFilterResults& eventDocument, const jam::JsonDocument& errorDocument)
 {
     const auto [errorList, errorValue] { eventDocument.addValue (*eventDocument.getRoot(), Id::array) };
     auto& errorArray { *eventDocument.getChildByToken (*errorList, *errorValue) };
@@ -866,13 +866,13 @@ static void addStreamErrorEvent (jam::Array<std::tuple<jam::JsonDocument*, jam::
     events.add ({ &eventDocument, errorList, errorValue });
 }
 
-static jam::JsonDocument::Input getStreamInputFunction (const jam::JsonDocument::Input& rawInput, jam::JsonDocument& streamFilter, jam::JsonDocument& variables, const jam::JsonDocument::FileName& getFileName, const jam::JsonDocument::ModuleFile& getModuleFile, const jam::JsonDocument::Message& addMessage, jam::Array<jam::Result>& failures, int& runtimeFailureCount, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonDocument::Registry& registry, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& events, jam::Array<jam::JsonDocument*>& pendingErrors, int& nextEvent)
+static jam::JsonFilterResults::Input getStreamInputFunction (const jam::JsonFilterResults::Input& rawInput, jam::JsonFilterDocument& streamFilter, jam::JsonDocument& variables, const jam::JsonFilterResults::FileName& getFileName, const jam::JsonFilterDocument::ModuleFile& getModuleFile, const jam::JsonFilterResults::Message& addMessage, jam::Array<jam::Result>& failures, int& runtimeFailureCount, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonFilterResults::Registry& registry, jam::Array<InputValue>& events, jam::Array<jam::JsonDocument*>& pendingErrors, int& nextEvent)
 {
-    return [&rawInput, &streamFilter, &variables, &getFileName, &getModuleFile, &addMessage, &failures, &runtimeFailureCount, &documents, &registry, &events, &pendingErrors, &nextEvent] () -> std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>
+    return [&rawInput, &streamFilter, &variables, &getFileName, &getModuleFile, &addMessage, &failures, &runtimeFailureCount, &documents, &registry, &events, &pendingErrors, &nextEvent] () -> InputValue
     {
         while (nextEvent == events.size())
         {
-            events = jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>> {};
+            events = jam::Array<InputValue> {};
             nextEvent = 0;
             const auto [inputDocument, inputContainer, token] { rawInput() };
 
@@ -896,7 +896,7 @@ static jam::JsonDocument::Input getStreamInputFunction (const jam::JsonDocument:
                     events.add ({ &eventDocument, &valueContainer, &value });
                     return true;
                 } };
-                const auto [streamCode, failedDelta] { applyProgram (eventDocument, streamFilter, *inputContainer, *token, location, collect, [] () -> std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*> { return { nullptr, nullptr, nullptr }; }, addMessage, getFileName, getModuleFile, variables, registry, failures) };
+                const auto [streamCode, failedDelta] { applyProgram (eventDocument, streamFilter, *inputContainer, *token, location, collect, [] () -> InputValue { return { nullptr, nullptr, nullptr }; }, addMessage, getFileName, getModuleFile, variables, registry, failures) };
                 jam::ignoreUnused (streamCode);
                 runtimeFailureCount += failedDelta;
             }
@@ -925,39 +925,44 @@ static jam::JsonDocument::Input getStreamInputFunction (const jam::JsonDocument:
     };
 }
 
-static std::optional<int> runInputValue (jam::JsonDocument& filter, std::unique_ptr<jam::JsonDocument>& run, jam::JsonDocument::Registry& registry, std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*> input, const jam::JsonDocument::Input& getInput, const jam::JsonDocument::Emit& emit, const jam::JsonDocument::Message& addMessage, const jam::JsonDocument::FileName& getFileName, const jam::JsonDocument::ModuleFile& getModuleFile, jam::JsonDocument& variables, jam::Array<jam::Result>& failures, int& runtimeFailureCount)
+static std::pair<std::optional<int>, int> runInputValue (jam::JsonFilterDocument& filter, std::unique_ptr<jam::JsonFilterResults>& run, jam::JsonFilterResults::Registry& registry, InputValue input, const jam::JsonFilterResults::Input& getInput, const jam::JsonFilterResults::Emit& emit, const jam::JsonFilterResults::Message& addMessage, const jam::JsonFilterResults::FileName& getFileName, const jam::JsonFilterDocument::ModuleFile& getModuleFile, jam::JsonDocument& variables, jam::Array<jam::Result>& failures)
 {
     const auto [inputDocument, inputContainer, token] { input };
     const auto location { getValueLocation (*inputDocument, *token, getFileName()) };
     replaceRunDocument (run, registry);
-    const auto [code, failedDelta] { applyProgram (*run, filter, *inputContainer, *token, location, emit, getInput, addMessage, getFileName, getModuleFile, variables, registry, failures) };
-    runtimeFailureCount += failedDelta;
-    return code;
+    return applyProgram (*run, filter, *inputContainer, *token, location, emit, getInput, addMessage, getFileName, getModuleFile, variables, registry, failures);
 }
 
-static void loadSlurpedInput (const JsonOptions& options, const Input::Source& source, jam::Array<std::unique_ptr<Input>>& inputs, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonDocument::Registry& registry, jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures, jam::Array<jam::JsonDocument*>& pendingErrors, int& inputCode, int& nextSource)
+static std::pair<int, int> loadSlurpedInput (const JsonOptions& options, const Input::Source& source, jam::Array<std::unique_ptr<Input>>& inputs, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::JsonFilterResults::Registry& registry, jam::Array<InputValue>& values, jam::Array<std::string_view>& names, jam::Array<jam::Result>& failures, jam::Array<jam::JsonDocument*>& pendingErrors)
 {
+    int inputCode { Stdio::exitSuccess };
+    int nextSource { 0 };
+
     while (nextSource < getSourceCount (options) and inputCode == Stdio::exitSuccess)
+    {
         inputCode = loadNextSource (options, source, nextSource, inputs, documents, registry, values, names, failures, pendingErrors);
+        ++nextSource;
+    }
 
     const int firstSlurpDocument { documents.size() };
     values = getSlurpedValues (options, documents, values);
     addSourceDocuments (documents, registry, firstSlurpDocument);
     names = jam::Array<std::string_view> {};
+    return { inputCode, nextSource };
 }
 
-static Stdio::Output runCompiled (const JsonOptions& options, const Input::Source& source, jam::JsonDocument& filter, jam::JsonDocument& streamFilter, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<std::unique_ptr<Input>>& inputs, const jam::JsonDocument::ModuleFile& getModuleFile)
+static Stdio::Output runCompiled (const JsonOptions& options, const Input::Source& source, jam::JsonFilterDocument& filter, const std::unique_ptr<jam::JsonFilterDocument>& streamFilter, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::Array<std::unique_ptr<Input>>& inputs, const jam::JsonFilterDocument::ModuleFile& getModuleFile)
 {
-    jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>> values;
-    jam::Array<std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*>> events;
+    jam::Array<InputValue> values;
+    jam::Array<InputValue> events;
     jam::Array<jam::JsonDocument*> pendingErrors;
     jam::Array<std::string_view> names;
     jam::Array<jam::Result> failures;
-    jam::JsonDocument::Registry registry;
+    jam::JsonFilterResults::Registry registry;
     jam::MemoryBlock output;
     jam::MemoryOutputStream buffer { output, false };
     jam::String errorText;
-    std::unique_ptr<jam::JsonDocument> run { getEmptyDocument() };
+    std::unique_ptr<jam::JsonFilterResults> run { std::make_unique<jam::JsonFilterResults>() };
     std::optional<bool> isLastValueTruthy;
     std::optional<int> haltCode;
     int inputCode { Stdio::exitSuccess };
@@ -969,26 +974,28 @@ static Stdio::Output runCompiled (const JsonOptions& options, const Input::Sourc
 
     addSourceDocuments (documents, registry, 0);
     registry.try_emplace (run->getRoot(), run.get());
-    jam::JsonDocument::addRunDocuments (filter, variables, registry);
-    jam::JsonDocument::addRunDocuments (streamFilter, variables, registry);
+    jam::JsonFilterResults::addRunDocuments (filter, variables, registry);
+
+    if (options.isStream)
+        jam::JsonFilterResults::addRunDocuments (*streamFilter, variables, registry);
 
     const auto colourViews { getColourViews() };
     const auto writer { getWriter (options, colourViews) };
     const auto rawInput { getInputFunction (options, source, inputs, documents, registry, values, names, failures, pendingErrors, inputCode, nextSource, nextValue) };
     const auto getFileName { getFileNameFunction (names, nextValue) };
     const auto addMessage { getMessageFunction (errorText) };
-    const auto streamInput { options.isStream ? getStreamInputFunction (rawInput, streamFilter, variables, getFileName, getModuleFile, addMessage, failures, runtimeFailureCount, documents, registry, events, pendingErrors, nextEvent) : jam::JsonDocument::Input {} };
+    const auto streamInput { options.isStream ? getStreamInputFunction (rawInput, *streamFilter, variables, getFileName, getModuleFile, addMessage, failures, runtimeFailureCount, documents, registry, events, pendingErrors, nextEvent) : jam::JsonFilterResults::Input {} };
     const auto& getInput { options.isStream ? streamInput : rawInput };
     const auto emit { getEmitFunction (options, registry, writer, buffer, isLastValueTruthy) };
 
     if (options.isSlurp)
-        loadSlurpedInput (options, source, inputs, documents, registry, values, names, failures, pendingErrors, inputCode, nextSource);
+        std::tie (inputCode, nextSource) = loadSlurpedInput (options, source, inputs, documents, registry, values, names, failures, pendingErrors);
 
     if (options.isNullInput)
     {
         auto& nullDocument { addEmptyDocument (documents, registry) };
         const auto [nullList, nullValue] { nullDocument.addValue (*nullDocument.getRoot(), nullptr) };
-        haltCode = runInputValue (filter, run, registry, { &nullDocument, nullList, nullValue }, getInput, emit, addMessage, getFileName, getModuleFile, variables, failures, runtimeFailureCount);
+        std::tie (haltCode, runtimeFailureCount) = runInputValue (filter, run, registry, { &nullDocument, nullList, nullValue }, getInput, emit, addMessage, getFileName, getModuleFile, variables, failures);
     }
     else
     {
@@ -996,7 +1003,9 @@ static Stdio::Output runCompiled (const JsonOptions& options, const Input::Sourc
 
         while (token != nullptr and not haltCode.has_value())
         {
-            haltCode = runInputValue (filter, run, registry, { inputDocument, inputContainer, token }, getInput, emit, addMessage, getFileName, getModuleFile, variables, failures, runtimeFailureCount);
+            const auto [code, failedDelta] { runInputValue (filter, run, registry, { inputDocument, inputContainer, token }, getInput, emit, addMessage, getFileName, getModuleFile, variables, failures) };
+            haltCode = code;
+            runtimeFailureCount += failedDelta;
 
             if (not haltCode.has_value())
                 std::tie (inputDocument, inputContainer, token) = getInput();
@@ -1029,16 +1038,24 @@ static Stdio::Output runFilter (const JsonOptions& options, const Input::Source&
         return Stdio::getFailure (variablesStatus);
 
     const auto getModuleFile { getModuleFileFunction (options) };
-    auto [compileResult, filter] (jam::JsonDocument::readFilter (filterText, getVariableNames (variables), getModuleFile));
-    auto [streamResult, streamFilter] (jam::JsonDocument::readFilter (Id::jsonTostreamFilter, jam::Strings {}, getModuleFile));
+    auto [compileResult, filter] (jam::JsonFilterDocument::readFilter (filterText, getVariableNames (variables), getModuleFile));
 
     if (compileResult.failed())
         return getCompileFailure (compileResult);
 
-    if (streamResult.failed())
-        return getCompileFailure (streamResult);
+    std::unique_ptr<jam::JsonFilterDocument> streamFilter;
 
-    return runCompiled (options, input, *filter, *streamFilter, documents, inputs, getModuleFile);
+    if (options.isStream)
+    {
+        auto [streamResult, streamDocument] (jam::JsonFilterDocument::readFilter (Id::jsonTostreamFilter, jam::Strings {}, getModuleFile));
+
+        if (streamResult.failed())
+            return getCompileFailure (streamResult);
+
+        streamFilter = std::move (streamDocument);
+    }
+
+    return runCompiled (options, input, *filter, streamFilter, documents, inputs, getModuleFile);
 }
 
 static std::string_view getLineAt (const jam::Array<std::string_view>& lines, int index)
@@ -1106,7 +1123,7 @@ static bool isTestSelected (const JsonOptions& options, int testIndex)
 static std::pair<int, int> runFailCase (const JsonOptions& options, const jam::Array<std::string_view>& lines, int programIndex, jam::String& report)
 {
     const auto program { getLineAt (lines, programIndex) };
-    auto [compileResult, filter] (jam::JsonDocument::readFilter (program, jam::Strings {}, getModuleFileFunction (options)));
+    auto [compileResult, filter] (jam::JsonFilterDocument::readFilter (program, jam::Strings {}, getModuleFileFunction (options)));
 
     if (compileResult.wasOk())
     {
@@ -1142,19 +1159,19 @@ static std::pair<int, int> addExpectedDocuments (const jam::Array<std::string_vi
     return { messages, malformed };
 }
 
-static int compareExpected (const jam::JsonDocument::Documents& registryView, const jam::Document::Element& outputContainer, const jam::Document::Token& output, const jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, int expectedFirst, int outputIndex, std::string_view program, int programIndex, jam::String& report)
+static int compareExpected (const jam::JsonFilterResults::Documents& registryView, const jam::Document::Element& outputContainer, const jam::Document::Token& output, const jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, int expectedFirst, int outputIndex, std::string_view program, int programIndex, jam::String& report)
 {
     const auto& expectedRoot { *documents.at (expectedFirst + outputIndex)->getRoot() };
     const auto& expectedToken { expectedRoot.get<jam::Document::Tokens> (Id::tokens)->at (0) };
 
-    if (jam::JsonDocument::compare (registryView, outputContainer, output, expectedRoot, expectedToken) == 0)
+    if (const auto order { jam::JsonFilterResults::compareValues (registryView, outputContainer, output, expectedRoot, expectedToken, 0) }; order.has_value() and *order == 0)
         return 0;
 
     appendLine (report, Stdio::fail (text::Diagnostics::jsonTestWrong, programIndex + 3 + outputIndex, text::Diagnostics::jsonTestProgramSeparator, program));
     return 1;
 }
 
-static jam::JsonDocument::Emit getExpectedEmit (const jam::JsonDocument::Documents& registryView, const jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, int expectedFirst, int expectedCount, std::string_view program, int programIndex, int& outputIndex, int& messages, jam::String& report)
+static jam::JsonFilterResults::Emit getExpectedEmit (const jam::JsonFilterResults::Documents& registryView, const jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, int expectedFirst, int expectedCount, std::string_view program, int programIndex, int& outputIndex, int& messages, jam::String& report)
 {
     return [&registryView, &documents, expectedFirst, expectedCount, program, programIndex, &outputIndex, &messages, &report] (jam::Document::Element& valueContainer, const jam::Document::Token& value) -> bool
     {
@@ -1182,17 +1199,17 @@ static int getRunMessages (jam::String& report, int outputIndex, int expectedCou
     return 0;
 }
 
-static std::pair<int, int> runExpected (const jam::Array<std::string_view>& lines, int programIndex, jam::JsonDocument& filter, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, int expectedFirst, jam::Document::Element& inputContainer, const jam::Document::Token& token, jam::String& report, const jam::JsonDocument::ModuleFile& getModuleFile)
+static std::pair<int, int> runExpected (const jam::Array<std::string_view>& lines, int programIndex, jam::JsonFilterDocument& filter, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, int expectedFirst, jam::Document::Element& inputContainer, const jam::Document::Token& token, jam::String& report, const jam::JsonFilterDocument::ModuleFile& getModuleFile)
 {
     const auto program { getLineAt (lines, programIndex) };
     const int expectedCount { documents.size() - expectedFirst };
-    auto run { getEmptyDocument() };
-    jam::JsonDocument::Registry registry;
+    auto run { std::make_unique<jam::JsonFilterResults>() };
+    jam::JsonFilterResults::Registry registry;
     addSourceDocuments (documents, registry, 0);
     registry.try_emplace (run->getRoot(), run.get());
-    const jam::JsonDocument::Documents registryView { registry };
+    const jam::JsonFilterResults::Documents registryView { registry };
     auto& variables { *documents.at (0) };
-    jam::JsonDocument::addRunDocuments (filter, variables, registry);
+    jam::JsonFilterResults::addRunDocuments (filter, variables, registry);
     int outputIndex { 0 };
     int messages { 0 };
     const auto emit { getExpectedEmit (registryView, documents, expectedFirst, expectedCount, program, programIndex, outputIndex, messages, report) };
@@ -1203,14 +1220,14 @@ static std::pair<int, int> runExpected (const jam::Array<std::string_view>& line
         jam::Codec::Utf8::appendEncoded (report, Chars::newline);
     } };
 
-    const auto [result, code] { run->applyToResults (filter, inputContainer, token, registry, variables, [] () -> std::tuple<jam::JsonDocument*, jam::Document::Element*, const jam::Document::Token*> { return { nullptr, nullptr, nullptr }; }, addMessage, [] () -> std::optional<std::string_view> { return std::nullopt; }, getModuleFile, emit) };
+    const auto [result, code] { run->applyToResults (filter, inputContainer, token, registry, variables, [] () -> InputValue { return { nullptr, nullptr, nullptr }; }, addMessage, [] () -> std::optional<std::string_view> { return std::nullopt; }, getModuleFile, emit) };
     jam::ignoreUnused (result, code);
 
     messages += getRunMessages (report, outputIndex, expectedCount, programIndex, program);
     return { messages, 0 };
 }
 
-static std::pair<int, int> runProgram (const jam::Array<std::string_view>& lines, int programIndex, int end, jam::JsonDocument& filter, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::String& report, const jam::JsonDocument::ModuleFile& getModuleFile)
+static std::pair<int, int> runProgram (const jam::Array<std::string_view>& lines, int programIndex, int end, jam::JsonFilterDocument& filter, jam::Array<std::unique_ptr<jam::JsonDocument>>& documents, jam::String& report, const jam::JsonFilterDocument::ModuleFile& getModuleFile)
 {
     const auto inputText { getLineAt (lines, programIndex + 1) };
     auto inputDocument { jam::JsonDocument::readValues (inputText, true, firstLine, firstColumn, false) };
@@ -1244,7 +1261,7 @@ static std::pair<int, int> runCase (const JsonOptions& options, const jam::Array
     addOriginVariables (options, variables);
     variables.setKeyOrder (getVariableObject (variables));
     const auto getModuleFile { getModuleFileFunction (options) };
-    auto [compileResult, filter] (jam::JsonDocument::readFilter (program, getVariableNames (variables), getModuleFile));
+    auto [compileResult, filter] (jam::JsonFilterDocument::readFilter (program, getVariableNames (variables), getModuleFile));
 
     if (compileResult.failed())
     {

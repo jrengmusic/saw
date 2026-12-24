@@ -84,7 +84,7 @@ struct Diagnostics
     static constexpr const char* const failJsonUnknownLocation      { "<unknown>"                                                                   };///< Location of a runtime error before any input is read.
     static constexpr const char* const failJsonStandardInputName    { "<stdin>"                                                                     };///< Location name of the standard input.
     static constexpr const char* const jsonVersion                  { "jq-1.8.2"                                                                    };///< Version line of the json verb.
-    static constexpr const char* const jsonBuildConfiguration       { "JAM_USING_JSON_FILTER=1"                                                     };///< Build configuration line of the json verb.
+    static constexpr const char* const jsonBuildConfiguration       { "JAM_MODULE_AVAILABLE_jam_json_filter=1"                                      };///< Build configuration line of the json verb.
     static constexpr const char* const jsonDebugLabel               { "DEBUG:"                                                                      };///< Label of the debug line on standard error.
     static constexpr const char* const jsonTestHeader               { "Test #"                                                                      };///< Start of the header of one test.
     static constexpr const char* const jsonTestProgramOpen          { ": '"                                                                         };///< Opens the program text of a test header.

@@ -154,6 +154,36 @@ target_compile_definitions(jam_core INTERFACE
     $<$<NOT:$<CONFIG:Debug>>:NDEBUG=1>
 )
 
+add_library(jam_json_filter INTERFACE)
+file(GLOB _jam_mod_sources_jam_json_filter CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_json_filter/jam_json_filter.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_json_filter/jam_json_filter_*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_json_filter/jam_json_filter.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_json_filter/jam_json_filter_*.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_json_filter/jam_json_filter.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_json_filter/jam_json_filter_*.cpp")
+foreach(_jam_mod_src IN LISTS _jam_mod_sources_jam_json_filter)
+    if(APPLE)
+        string(REGEX REPLACE "\\.cpp$" ".mm" _jam_mod_mm "${_jam_mod_src}")
+        if(NOT "${_jam_mod_mm}" STREQUAL "${_jam_mod_src}" AND EXISTS "${_jam_mod_mm}")
+            set(_jam_mod_src "${_jam_mod_mm}")
+        endif()
+    endif()
+    target_sources(jam_json_filter INTERFACE "${_jam_mod_src}")
+    set_source_files_properties("${_jam_mod_src}" PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+    if("${_jam_mod_src}" MATCHES "\\.c$")
+        set_source_files_properties("${_jam_mod_src}" PROPERTIES LANGUAGE C C_STANDARD 11 C_STANDARD_REQUIRED ON)
+        if(MSVC AND NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
+            set_source_files_properties("${_jam_mod_src}" PROPERTIES COMPILE_OPTIONS "/experimental:c11atomics")
+        endif()
+    endif()
+endforeach()
+target_include_directories(jam_json_filter INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/../jam")
+target_compile_definitions(jam_json_filter INTERFACE
+    JAM_MODULE_AVAILABLE_jam_json_filter=1
+    $<$<NOT:$<CONFIG:Debug>>:NDEBUG=1>
+)
+
 add_library(jam_cryptography INTERFACE)
 file(GLOB _jam_mod_sources_jam_cryptography CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_cryptography/jam_cryptography.c"
@@ -637,6 +667,7 @@ target_compile_definitions(jam_tui INTERFACE
 
 
 target_link_libraries(jam_core                   INTERFACE Threads::Threads)
+target_link_libraries(jam_json_filter            INTERFACE jam_core)
 target_link_libraries(jam_cryptography           INTERFACE jam_core)
 target_link_libraries(jam_events                 INTERFACE jam_core)
 target_link_libraries(jam_data_structures        INTERFACE jam_core jam_events)
@@ -676,47 +707,48 @@ function(jam_link_module_libraries CAST_MODULE CAST_MODULE_FRAMEWORKS CAST_MODUL
     endif()
 endfunction()
 
-jam_link_module_libraries(jam_animation              ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_audio_basics           "Accelerate"                                                                       ""                                                               ""       "")
-jam_link_module_libraries(jam_audio_devices          "CoreAudio, CoreMIDI, AudioToolbox, CoreFoundation"                                "ole32 winmm avrt ksuser dsound"                                 ""       "../sdk/ASIO")
-jam_link_module_libraries(jam_audio_processors       "AudioToolbox, CoreAudio, CoreFoundation, CoreMIDI, Cocoa"                         "ole32 user32"                                                   "dl"     "../sdk/CLAP ../sdk/VST2 ../sdk/VST3")
-jam_link_module_libraries(jam_audio_utils            "CoreAudioKit, DiscRecording, IOKit"                                               "winmm ole32"                                                    ""       "")
-jam_link_module_libraries(jam_clap                   ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_core                   "CoreFoundation, CoreServices, Foundation, IOKit, Security"                        "advapi32 shell32 ole32 shlwapi version ws2_32 iphlpapi winhttp" ""       "")
-jam_link_module_libraries(jam_cryptography           "Security"                                                                         "bcrypt"                                                         ""       "")
-jam_link_module_libraries(jam_data_structures        ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_debug                  ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_document               ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_js                     ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_dsp                    "Accelerate"                                                                       ""                                                               ""       "")
-jam_link_module_libraries(jam_events                 "CoreFoundation, CoreServices"                                                     "user32 ws2_32 shell32 ole32"                                    ""       "")
-jam_link_module_libraries(jam_finder                 ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_fuzzy                  ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_git                    ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_graphics               "Accelerate, CoreText, CoreFoundation, CoreGraphics, ApplicationServices, ImageIO" "d2d1 dwrite windowscodecs shlwapi"                              ""       "fonts/freetype/include fonts/harfbuzz unicode/sheenbidi/Headers image_formats/zlib")
-jam_link_module_libraries(jam_gui_basics             "Cocoa, CoreGraphics, QuartzCore, CoreVideo"                                       "dwmapi user32 imm32 gdi32 shell32 comdlg32 comctl32 ole32"      ""       "")
-jam_link_module_libraries(jam_markdown               ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_markdown_graphics      ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_mermaid_diagram        ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_model_context_protocol ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_opentype               ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_pdf                    ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_plugin_client          "AudioToolbox, CoreAudio, CoreFoundation, Cocoa"                                   "ole32 user32 gdi32 shell32 comdlg32"                            ""       "../sdk/CLAP ../sdk/VST2 ../sdk/VST3 ../sdk/AAX/Interfaces ../sdk/AAX/Interfaces/ACF")
-jam_link_module_libraries(jam_profiler               ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_style                  ""                                                                                 ""                                                               ""       ".")
-jam_link_module_libraries(jam_syntax_tree            ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_terminal               ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_tui                    ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_vulkan                 "QuartzCore Metal IOSurface CoreVideo"                                             "d3d11 dxgi dcomp dwmapi"                                        "vulkan" "")
-jam_link_module_libraries(jam_web                    ""                                                                                 ""                                                               ""       ".")
-jam_link_module_libraries(jam_analytics              ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_audio_formats          "AudioToolbox, CoreFoundation"                                                     "mfplat mfreadwrite mfuuid propsys ole32"                        ""       "")
-jam_link_module_libraries(jam_box2d                  ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_gui_extra              "Cocoa, UserNotifications"                                                         "shell32 ole32 oleaut32"                                         ""       "")
-jam_link_module_libraries(jam_http                   ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_midi_ci                ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_osc                    ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_video                  "AVFoundation, AVKit, CoreMedia, CoreVideo, QuartzCore"                            "mfplat mfreadwrite mfuuid strmiids ole32"                       ""       "")
+jam_link_module_libraries(jam_animation              ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_audio_basics           "Accelerate"                                                    ""                                                                                         ""       "")
+jam_link_module_libraries(jam_audio_devices          "CoreAudio, CoreMIDI, AudioToolbox, CoreFoundation, Foundation" "ole32 winmm avrt ksuser dxguid"                                                           ""       "../sdk/ASIO")
+jam_link_module_libraries(jam_audio_processors       "AudioToolbox, CoreFoundation, Cocoa"                           "user32"                                                                                   "dl"     "../sdk/CLAP ../sdk/VST2 ../sdk/VST3")
+jam_link_module_libraries(jam_audio_utils            "CoreAudioKit, DiscRecording"                                   "ole32 oleaut32"                                                                           ""       "")
+jam_link_module_libraries(jam_core                   "CoreFoundation, CoreServices, IOKit, Security"                 "advapi32 shell32 ole32 version ws2_32 iphlpapi user32 dbghelp"                            ""       "")
+jam_link_module_libraries(jam_cryptography           "Security"                                                      "bcrypt"                                                                                   ""       "")
+jam_link_module_libraries(jam_data_structures        ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_debug                  ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_document               ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_js                     ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_dsp                    "Accelerate"                                                    ""                                                                                         ""       "")
+jam_link_module_libraries(jam_events                 "CoreFoundation, CoreServices"                                  "user32 ws2_32 shell32 ole32"                                                              ""       "")
+jam_link_module_libraries(jam_finder                 ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_fuzzy                  ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_git                    ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_graphics               "CoreText, CoreFoundation, CoreGraphics, ImageIO"               "d2d1 dwrite windowscodecs shlwapi ole32 user32"                                           ""       "fonts/freetype/include fonts/harfbuzz unicode/sheenbidi/Headers image_formats/zlib")
+jam_link_module_libraries(jam_gui_basics             "Cocoa, CoreGraphics, QuartzCore, CoreVideo"                    "dwmapi user32 imm32 gdi32 shell32 comctl32 ole32 oleaut32 runtimeobject uiautomationcore" ""       "")
+jam_link_module_libraries(jam_markdown               ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_markdown_graphics      ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_mermaid_diagram        ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_model_context_protocol ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_opentype               ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_pdf                    ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_plugin_client          "AudioToolbox, CoreAudio, CoreFoundation, Cocoa"                ""                                                                                         ""       "../sdk/CLAP ../sdk/VST2 ../sdk/VST3 ../sdk/AAX/Interfaces ../sdk/AAX/Interfaces/ACF")
+jam_link_module_libraries(jam_profiler               ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_style                  ""                                                              ""                                                                                         ""       ".")
+jam_link_module_libraries(jam_syntax_tree            ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_terminal               ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_tui                    ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_vulkan                 "Cocoa QuartzCore Metal IOSurface"                              "d3d11 dxgi dcomp"                                                                         "vulkan" "")
+jam_link_module_libraries(jam_web                    ""                                                              ""                                                                                         ""       ".")
+jam_link_module_libraries(jam_analytics              ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_audio_formats          "AudioToolbox, CoreFoundation"                                  "mfplat mfreadwrite mfuuid ole32"                                                          ""       "")
+jam_link_module_libraries(jam_box2d                  ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_gui_extra              "Cocoa, UserNotifications"                                      "shell32 ole32"                                                                            ""       "")
+jam_link_module_libraries(jam_http                   "Foundation"                                                    "winhttp"                                                                                  ""       "")
+jam_link_module_libraries(jam_json_filter            ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_midi_ci                ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_osc                    ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_oversampling           ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_video                  "AVFoundation, AVKit, CoreMedia, CoreVideo, QuartzCore"         "mf mfplat mfreadwrite mfuuid ole32 oleaut32"                                              ""       "")
 
 message(STATUS "CAST: user modules added from ${CMAKE_CURRENT_SOURCE_DIR}/../jam")
 
@@ -745,7 +777,6 @@ set(CAST_COMPILE_DEFINITIONS
 "$<$<PLATFORM_ID:Windows>:_WIN32_IE=0x0A00>"
 HAVE_FREETYPE
 "$<$<NOT:$<PLATFORM_ID:Windows>>:HAVE_UNISTD_H>"
-JAM_USING_JSON_FILTER=1
 "$<$<CONFIG:Debug>:DEBUG=1;_DEBUG=1>"
 "$<$<NOT:$<CONFIG:Debug>>:NDEBUG=1>"
 )
@@ -761,6 +792,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE ${CAST_INCLUDE_DIRECTORIES})
 
 set(CAST_HEADER_MODULES_${PROJECT_NAME}
 jam_core
+jam_json_filter
 jam_cryptography
 jam_events
 jam_data_structures
@@ -787,6 +819,7 @@ endif()
 
 set(CAST_HELP_MODULES
 jam_core
+jam_json_filter
 jam_cryptography
 jam_events
 jam_data_structures
@@ -808,6 +841,7 @@ jam_tui
 target_link_libraries(${PROJECT_NAME}
     PRIVATE
 jam_core
+jam_json_filter
 jam_cryptography
 jam_events
 jam_data_structures
@@ -943,6 +977,7 @@ add_custom_command(
 
 set(CAST_HEADER_MODULES_${PROJECT_NAME}_HelpFrames
 jam_core
+jam_json_filter
 jam_cryptography
 jam_events
 jam_data_structures
