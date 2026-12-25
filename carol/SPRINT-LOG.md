@@ -115,6 +115,46 @@
 <!-- Sprint entries go here, written by PRIMARY agents -->
 
 
+## Sprint 8: Remove the read regression against the binary of 11 December ✅
+
+**Date:** 2026-12-26
+**Duration:** 00:18 (from the first edit at 00:59 to the signed build at 01:17)
+
+### Agents Participated
+- Primary: CONDUCTOR (Claude Code) — found the cost by a read of the parser, proved with ling which code reads the spans, validated each edit by read, wrote the doxygen block, and ran the builds and profiles through Instrumentalist.
+- Implementation: two `@Engineer` instances — one for `jam_JsonDocument.cpp`, one for the temporary comparison and the conformance test.
+- QA/QC: CONDUCTOR reviewed the change by its own read, with no independent auditor. The hook permits no further audit after the post-audit build of Sprint 7.
+- Local worker: Instrumentalist (`caroline --mcp`) — `cast` builds and `scout` profiles.
+
+### Files Modified (2 in jam, 3 in saw)
+- `jam/jam_core/json/jam_JsonDocument.cpp:645, :682, :1166` — a value stream stores no `Id::nameTokens` and no `Id::range` for its keys and containers.
+- `jam/jam_core/json/jam_JsonDocument.h:1133` — doxygen of `isValueStream` with the reason.
+- `benchmark/json-read-report.md`, `benchmark/json-read-samples.md` — new measurement of the final binary.
+- `carol/SPRINT-LOG.md` — this entry, two corrections in Sprint 7. Sprint 3 rotated to the git history.
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+
+### Problems Solved
+- **Each key and each container of a parsed value stream allocated spans that nothing reads.** Only a language document, a filter document, their validators, and a document from `parse()` use these spans. The parser now adds them only for those documents.
+- **Against the binary of 11 December** (`jam/cli-backup/saw`), 200,000 records, median of 15 epochs: parse 243 against 397 ms, identity 298 against 449 ms, compact 281 against 436 ms. Memory: 630 against 1,022 MB, 674 against 1,038 MB, 647 against 1,028 MB. At 2,000 records: parse 5.95 against 7.65 ms, identity 6.53 against 8.19 ms, compact 6.38 against 8.04 ms. Both programs gave the same bytes. The comparison files were temporary and are deleted.
+- **Against jq** (`benchmark/json-read-report.md`), 100 / 2,000 / 20,000 / 200,000 records: identity 3.80 / 6.57 / 33.8 / 304 ms against 2.75 / 8.58 / 64.4 / 617 ms; compact 3.65 / 6.50 / 32.2 / 289 ms against 2.56 / 6.80 / 47.4 / 449 ms. Memory at 200,000 records: 674 and 647 MB against 253 MB.
+- **The commit that caused the regression is not identified.** The change removes more cost than the regression added, so the numbers above do not depend on it.
+- **The first comparison run measured the old binary.** A `--no-sign` build writes only `Builds/Release/saw` and does not install (`CMakeLists.txt:1123`). The run was repeated with the built binary.
+- **Verification:** `bun test` 1084 pass, 10 skip, 0 fail; jq reference 879 of 879 programs, 0 malformed; doxygen 0 warnings for `jam` and `saw`. The signed build (`cast` job `3114347633297018332`, 0 errors, 0 warnings, notarized) signed that same binary, installed it, and replaced the package of GitHub release `v0.0.1`.
+
+### State for Continuation
+- None — sprint fully closed, nothing open.
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- None
+
+---
 ## Sprint 7: Server disconnects — shared JSON updates, one call worker, and a reply limit ✅
 
 **Date:** 2026-12-25
@@ -158,8 +198,8 @@ saw:
 - **The first design had two counted trees.** `JsonRope` repeated `Document::Index` (MANIFESTO S). It is deleted.
 - **`sort` read its output after the owner of the bytes was gone** (13 test failures after the second build). Corrected in `Source/Stdio.cpp`.
 - **The first form of the new code made the read path slower.** At 200,000 records the write cost was 99 ms against 56 ms of the old binary. The corrections of the parser and the writer remove that cost.
-- **Read path against jq** (`benchmark/json-read-report.md`), 100 / 2,000 / 20,000 / 200,000 records: identity 3.87 / 8.34 / 48.4 / 459 ms against 2.77 / 8.56 / 64.3 / 617 ms; compact 3.81 / 8.07 / 47.4 / 444 ms against 2.62 / 6.88 / 47.5 / 451 ms. Memory at 200,000 records: 1,124 against 2,530 MB.
-- **Read path against the binary of 11 December** (`jam/cli-backup/saw`), 200,000 records: parse 398.5 against 398.1 ms, identity 457.6 against 450.8 ms (+1.5 %), compact 443.6 against 439.0 ms (+1.0 %). Memory is 1,080 to 1,124 MB against 1,022 to 1,038 MB. This sprint did not change `MemoryOutputStream` or `MemoryBlock`; commits of 13 to 22 December did. That these commits cause the difference is an inference.
+- **Read path against jq** at the end of this sprint, 100 / 2,000 / 20,000 / 200,000 records: identity 3.87 / 8.34 / 48.4 / 459 ms against 2.77 / 8.56 / 64.3 / 617 ms; compact 3.81 / 8.07 / 47.4 / 444 ms against 2.62 / 6.88 / 47.5 / 451 ms. Memory at 200,000 records: 1,124 against 253 MB. The first form of this entry gave 2,530 MB for jq. That number was wrong.
+- **Read path against the binary of 11 December** (`jam/cli-backup/saw`), 200,000 records: this sprint ended with a regression (identity +1.5 %, compact +1.0 %, memory +6 to 8 %). To log and commit it was a violation of the instruction "should not be any regression". Sprint 8 removes it.
 - **Cost of one `Document::Index` update** (`benchmark/json-index-report.md`), 1,000 / 10,000 / 100,000 items: append 2.0 / 2.4 / 1.9 µs, insert 14.5 / 15.9 / 17.2 µs, remove 6.5 / 8.5 / 8.9 µs, replace 7.2 / 8.0 / 9.8 µs. This profile replaces the `jam_TextEditor` measurement of the plan, because CAROL.md Build limits a sprint to its own project. No number from before the change exists.
 - **Output that changed:** an object `+` keeps the place of an existing key; an escaped string prints its decoded text; U+007F prints as `\u007f`; the trailer is on its own line; the messages of delete, `has`, format, and slice agree with jq; `recurse(f)` keeps null; a negative fractional index truncates; `isnormal`, `isinfinite`, and `isnan` give false on a value that is not a number; after a close of stdin a waiting call does not start and no reply is sent.
 - **Deviations from the plan:** the pool holds one run at a time (steps 11.4 and 11.6), and the writer takes the document in place of the owner function (steps 3.1 and 3.3). The second one removes a document search for each member.
@@ -298,64 +338,3 @@ None
 
 ### Debts Deferred
 None
-## Sprint 3: One binary, no copy in transit, audit, doxygen (start cost open)
-
-ARCHITECT ordered the audit, the doxygen pass and the log while the CLI still loses rows (*"/audit doxygen pass until /log"*). The speed contract is not met by a new `saw` process. The entry has no ✅ for that reason.
-
-**Date:** 2026-11-25
-**Duration:** not measured. First logged work 24 November 22:52 (the Sprint 2 commit), log 25 November.
-
-### Agents Participated
-- Primary: COUNSELOR — read and planned `PLAN-native-mcp.md` and `PLAN-document-output.md`, corrected Engineer deviations, filtered the audit, edited `SPEC.md`, `CLAUDE.md` and the help texts, read every doxygen block against the code.
-- Discovery, builds, measurement, doxygen: Pathfinder — builds 1 to 17, both runner lanes, the scout rows, the doxygen pass of saw and JAM.
-- Implementation: Engineer — the steps of both plans, the audit fixes, the ignore-rule lookup.
-- QA/QC: Auditor — one audit in two parts (saw; JAM and consumers), two rounds. Round one: 13 findings and 4 drifts in saw, 7 in JAM. Round two: 9 in saw, 2 in JAM.
-
-### Files Modified (91 paths in saw, 54 in jam, 1 in scout, 5 in ling, 1 in whatdbg: `git status --short`, nothing committed)
-Plan work:
-- `server/` deleted, `Source/ToolServer.{h,cpp}`, `Source/tools.json`, `Source/Main.cpp` — `saw --mcp` in the form of scout, whatdbg and ling.
-- `Source/TextDocument.{h,cpp}` — a `jam::Document`. It owns its text, its Input, or a view. Its own line index is deleted.
-- `Source/Stdio.{h,cpp}`, `StandardStream.{h,cpp}`, `Search`, `FindOutcome`, `Find`, `Lines`, `Fields`, `Excerpt`, `Transaction`, `Undo`, `CommandLine`, `Patch`, `Replace` — a verb returns Documents and failures. CLI and MCP read the same Documents in place.
-- `Source/StagedFile.{h,cpp}`, `LineDiff.{h,cpp}`, `UndoCache`, `Writer`, `Paths`, `Arguments`, `Jobs.h` — one owner for each rule, no temporary container.
-- jam: `jam_core/document` (`size_t` offsets), `jam_core/json` (JSON on a stream, escape depth), `jam_core/text` (`Format::appendDecimal`, `RegExp::appendEscaped`, `getRequiredLiterals`), `jam_data_structures/model`, `jam_terminal` (`StdioServer`, `TerminalFIFO`), `jam_model_context_protocol`, `patch/juce-posix-event-hook.patch`, `patch/juce-child-process-hook.patch`, and the modules that read the offsets.
-
-Audit fixes:
-- `Source/Replace.cpp` — an empty match moves one code point (`RegExp::getNextPosition`). The old form moved one byte and wrote invalid UTF-8. `SPEC.md` corrected.
-- `Source/IgnoreRules.{h,cpp}` — POSIX classes in a pattern; a literal after `**/` is a lookup; a regex runs only behind its required literal.
-- `Source/Writer.{h,cpp}` — one `setBytes`; a short write is a failure.
-- `Source/Transaction`, `Search`, `TextDocument`, `Arguments`, `Patch`, `Paths`, `Excerpt`, `Stdio`, `help/HelpFrames.cpp` — duplicate, dead and re-checked code deleted.
-- jam: `jam_ModelContextServer` (a message larger than the ring gives a reply and closes the server), `jam_StdioServer.h:97` (a closed output ends the write), `jam_JsonWriter.h` (decode inside the view), `jam_JsonValidator.cpp` (`Utf8::isValid`), `jam_ModelContextProtocol` (template, its `.cpp` deleted), `getToken` and `Cursor::operator+=` in every Document (`size_t`), markdown row offset (`int64`).
-- `scout/Source/ToolServer.cpp:152`, `:202` — the capture is read in place.
-- `test/cases.md` — `find-ignore-posix-class`, `find-ignore-suffix`. `benchmark/matrix-rows.sh` — `findIgnored` and `filesIgnored`.
-- `SPEC.md`, `CLAUDE.md`, `RFC-live-to-premise.md`, `PLAN-native-mcp.md`, `Source/help/patch.md`, `Source/help/undo.md`, `cast/banner.md` — text that the code contradicted. `PLAN-document-output.md` deleted, its objective is complete.
-- `~/.carol/HANDOFF-saw-enforcement.md` — new numbers, build 17.
-
-### Alignment Check
-- [x] BLESSED principles followed
-- [x] NAMES.md adhered
-- [x] MANIFESTO.md principles applied
-- [ ] SPEC §10.3 gate does not hold: one saw process loses the 1K rows and the early-stop rows to `sed`, `grep` and `awk`. No exemption is written.
-
-### Problems Solved
-- One MCP reply was copied or escaped up to six times. Now a verb creates its text one time, and the server escapes it into the output ring. `fields` 100M through `--mcp`: 375 to 291 ms (build 9 to build 14, two runs).
-- `findDigits` tree through `--mcp` lost to `rg` (42.6 ms). Now 34.3 against 36.6.
-- The ignore rules of JUCE cost 60 ms for 3069 files (68.5 ms against 8.0 ms with `--no-ignore`), so `find` on `JUCE/modules` took 78 ms against `rg` 35. The gate missed it, because its corpus has no `.gitignore`. Now 27.7 against 31.7 on the same corpus with JUCE's rules. `find --files` 7.7 against 11.3. JUCE lists the same 11548 files as `rg`. In jam, saw lists 8 files less than `rg`: git marks them ignored, and `rg` takes them back from `carol/.ignore`.
-- Two faults in the MCP lane: a full ring at a closed output did not end, and a message larger than the ring was never answered.
-
-### State for Continuation
-- Build 17 is installed: sha256 `2d2f7c93c8da340adb990810e4030d0ecd37ca5c27137208849497d13ecf0967`, 0 warnings, 184 of 184 on both lanes. After it: comments, and one `jassert` in `jam_JsonWriter.h` (`appendQuote`). Verify with one build.
-- Open: the start cost (`PLAN-native-mcp.md` Step 17). Measured on build 12, µs: `sed` 1K 1587 and 1627, empty program of ours 1772 and 1822, `saw lines` 1K 2268 and 2293. No measurement says how the 0.48 ms above the empty program divides between imports, identifiers and initializers. dyld gives a prebuilt loader set only to a program in the shared cache (`DyldRuntimeState.cpp:2707`). On-disk sets need `SUPPORT_ON_DISK_PREBUILTLOADERS` (`:2663`), an internal install, or a containerized home folder (`:2364`, `:2410`).
-- The full row set was last timed on build 9. Builds 14, 16 and 17 timed only the affected rows.
-- The JAM consumers (`ling`, `scout`, `whatdbg`, `cast`, `sandbox`, `end`, `eve`, `tit`, `stamp`, `whelmed`, `ggwp`, `caroline`) and Windows are not compiled against the changed JAM. `ling` MCP did not connect in this session, so no symbol lookup was made.
-- The Auditors did not read all of `jam_mermaid_diagram`, `jam_markdown`, `jam_web`, `jam_opentype` and the JAM consumers (their reports name the parts). COUNSELOR searched the consumers for the calls of `JsonDocument::parse`, `writeMessage` and the JSON writer by text, which proves no absence. The compiler of each consumer is the check.
-- `SPEC.md:80` says Windows x64. `RELEASE.md:15` lists Windows arm64 too. ARCHITECT rules which one holds.
-- JAM doxygen: 0 warnings in the six files that changed whole. 294 warnings remain in the changed-part headers. Which of them are older than this sprint was not checked. The docs index (`jam/docs/xml`) is not regenerated.
-- The MCP server closes on a message larger than 1 MB. No larger message was tested.
-
-### Debts Paid
-- None
-
-### Debts Deferred
-- None
-
----
