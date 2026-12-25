@@ -90,9 +90,9 @@ struct Diagnostics
     static constexpr const char* const jsonTestProgramOpen          { ": '"                                                                         };///< Opens the program text of a test header.
     static constexpr const char* const jsonTestProgramClose         { "' at line number "                                                           };///< Closes the program text of a test header.
     static constexpr const char* const jsonTestProgramSeparator     { ": "                                                                          };///< Separator before the program of a test message.
-    static constexpr const char* const jsonTestOf                   { "of"                                                                          };///< Separates the passed and the run counts of the summary.
+    static constexpr const char* const jsonTestOf                   { " of "                                                                        };///< Separates the passed and the run counts of the summary.
     static constexpr const char* const jsonTestSummary              { " tests passed ("                                                             };///< Opens the malformed count of the summary.
-    static constexpr const char* const jsonTestMalformed            { "malformed,"                                                                  };///< Separates the malformed and the skipped counts of the summary.
+    static constexpr const char* const jsonTestMalformed            { " malformed, "                                                                };///< Separates the malformed and the skipped counts of the summary.
     static constexpr const char* const jsonTestSkipped              { " skipped)"                                                                   };///< Closes the summary.
     static constexpr const char* const jsonTestErroneous            { "*** Erroneous program failed with extra message '"                           };///< Start of a message of a program that fails to compile.
     static constexpr const char* const jsonTestErroneousEnd         { "' at line "                                                                  };///< Closes the message text, before the line number.
@@ -158,6 +158,8 @@ struct Diagnostics
     static constexpr const char* const summaryOutputLimit           { "output limit \xe2\x80\x94 "                                                  };///< Opens the trailer of an output that the output limit cut.
     static constexpr const char* const linesPrinted                 { " line(s) printed, "                                                          };///< Connector between the printed and the omitted line counts.
     static constexpr const char* const omittedToPrintAll            { " line(s) omitted. Pass --no-limit to print all."                             };///< Closes the trailer of an output that the output limit cut.
+    static constexpr const char* const omittedFromReply             { " line(s) omitted. One reply holds at most "                                  };///< Connector between the omitted line count and the byte limit of one reply.
+    static constexpr const char* const replyLimitUnit               { " bytes."                                                                     };///< Closes the trailer of a reply that the reply limit cut.
     static constexpr const char* const summaryDryRunZero            { "dry-run \xe2\x80\x94 0 edits; nothing written."                              };///< Summary emitted when dry-run produces zero edits.
     static constexpr const char* const summaryApplied               { "applied "                                                                    };///< Opens the summary emitted after edits are written and recorded.
     static constexpr const char* const transactionOpen              { " file(s) (tx: "                                                              };///< Connector before the transaction id.

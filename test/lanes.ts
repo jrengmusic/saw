@@ -17,12 +17,14 @@ export const defaultReferenceBinary = join(import.meta.dir, "..", "..", "jam", "
 
 export const sawBinary = process.env.SAW_BINARY ?? defaultSawBinary;
 export const referenceBinary = process.env.SAW_REFERENCE_BINARY ?? defaultReferenceBinary;
+export const defaultJqReferenceFolder = join(import.meta.dir, "..", "..", "jam", "cli-backup", "jq-tests");
+export const jqReferenceFolder = process.env.SAW_JQ_REFERENCE ?? defaultJqReferenceFolder;
 
 export const mcpProtocolVersion = "2026-07-28";
 const mcpProtocolVersionMember = "io.modelcontextprotocol/protocolVersion";
 const mcpClientCapabilitiesMember = "io.modelcontextprotocol/clientCapabilities";
 const serverToolName = "run";
-const mcpReplyTimeoutMs = 15000;
+export const mcpReplyTimeoutMs = 15000;
 
 export interface ProcessResult {
     code: number;
@@ -122,11 +124,7 @@ function decodeToolText(
     return new Uint8Array(0);
 }
 
-export async function runMcpRequest(
-    request: Record<string, unknown>,
-    tempRoot: string,
-    binary = sawBinary,
-): Promise<Record<string, unknown>> {
+export function openMcpSession(tempRoot: string, binary = sawBinary) {
     const proc = Bun.spawn([binary, "--mcp"], {
         cwd: tempRoot,
         stdin: "pipe",
@@ -139,54 +137,114 @@ export async function runMcpRequest(
         timedOut = true;
         proc.kill();
     }, mcpReplyTimeoutMs);
+    const timeoutText = `MCP reply timeout after ${mcpReplyTimeoutMs}ms from ${binary}`;
+    const reader = proc.stdout.getReader();
+    let carried: Uint8Array = new Uint8Array(0);
 
-    try {
-        proc.stdin.write(`${JSON.stringify(request)}\n`);
+    async function send(message: Record<string, unknown>): Promise<void> {
+        proc.stdin.write(`${JSON.stringify(message)}\n`);
         await proc.stdin.flush();
+    }
 
-        const reader = proc.stdout.getReader();
+    async function readReply(): Promise<string | null> {
         const chunks: Uint8Array[] = [];
-        let foundNewline = false;
+        let chunk = carried;
+        let end = chunk.indexOf(0x0a);
+        let isOpen = true;
 
-        while (!foundNewline) {
+        while (end < 0 && isOpen) {
+            chunks.push(chunk);
             const { done, value } = await reader.read();
-
-            if (done) {
-                break;
-            }
-
-            chunks.push(value);
-
-            if (value.includes(0x0a)) {
-                foundNewline = true;
-                proc.stdin.end();
-            }
+            isOpen = !done;
+            chunk = value ?? new Uint8Array(0);
+            end = chunk.indexOf(0x0a);
         }
-
-        reader.releaseLock();
-        await proc.exited;
 
         if (timedOut) {
-            throw new Error(`MCP reply timeout after ${mcpReplyTimeoutMs}ms from ${binary}`);
+            throw new Error(timeoutText);
         }
 
-        const combined = Buffer.concat(chunks).toString("utf8");
-        const firstLine = combined.split("\n")[0] ?? "";
-
-        if (firstLine.length === 0) {
-            throw new Error(`empty MCP reply from ${binary}`);
+        if (end < 0) {
+            carried = new Uint8Array(0);
+            return null;
         }
 
-        return JSON.parse(firstLine) as Record<string, unknown>;
-    } finally {
-        clearTimeout(timer);
+        chunks.push(chunk.subarray(0, end));
+        carried = chunk.subarray(end + 1);
+        return Buffer.concat(chunks).toString("utf8");
     }
+
+    async function close(): Promise<{ code: number; signal: number; replies: string[] }> {
+        proc.stdin.end();
+        const replies: string[] = [];
+        let line = await readReply();
+
+        while (line !== null) {
+            replies.push(line);
+            line = await readReply();
+        }
+
+        const code = await proc.exited;
+        clearTimeout(timer);
+
+        if (timedOut) {
+            throw new Error(timeoutText);
+        }
+
+        return { code, signal: proc.signalCode ? 1 : 0, replies };
+    }
+
+    return { send, readReply, close };
 }
 
-function getMcpMeta(): Record<string, unknown> {
+export async function runMcpRequest(
+    request: Record<string, unknown>,
+    tempRoot: string,
+    binary = sawBinary,
+): Promise<Record<string, unknown>> {
+    const session = openMcpSession(tempRoot, binary);
+    await session.send(request);
+    const line = await session.readReply();
+    await session.close();
+
+    if (line === null || line.length === 0) {
+        throw new Error(`empty MCP reply from ${binary}`);
+    }
+
+    return JSON.parse(line) as Record<string, unknown>;
+}
+
+export function getMcpMeta(): Record<string, unknown> {
     return {
         [mcpProtocolVersionMember]: mcpProtocolVersion,
         [mcpClientCapabilitiesMember]: {},
+    };
+}
+
+export function getToolCall(
+    id: number,
+    sawArgs: string[],
+    tempRoot: string,
+    stdinText?: string,
+): Record<string, unknown> {
+    const toolArguments: Record<string, unknown> = {
+        arguments: sawArgs,
+        directory: tempRoot,
+    };
+
+    if (stdinText !== undefined) {
+        toolArguments.stdin = stdinText;
+    }
+
+    return {
+        jsonrpc: "2.0",
+        id,
+        method: "tools/call",
+        params: {
+            name: serverToolName,
+            arguments: toolArguments,
+            _meta: getMcpMeta(),
+        },
     };
 }
 
@@ -196,29 +254,8 @@ export async function runMcpToolCall(
     tempRoot: string,
     binary = sawBinary,
 ): Promise<ProcessResult> {
-    const toolArguments: Record<string, unknown> = {
-        arguments: sawArgs,
-        directory: tempRoot,
-    };
-
-    if (stdinBytes !== null) {
-        toolArguments.stdin = Buffer.from(stdinBytes).toString("utf8");
-    }
-
-    const reply = await runMcpRequest(
-        {
-            jsonrpc: "2.0",
-            id: 1,
-            method: "tools/call",
-            params: {
-                name: serverToolName,
-                arguments: toolArguments,
-                _meta: getMcpMeta(),
-            },
-        },
-        tempRoot,
-        binary,
-    );
+    const stdinText = stdinBytes === null ? undefined : Buffer.from(stdinBytes).toString("utf8");
+    const reply = await runMcpRequest(getToolCall(1, sawArgs, tempRoot, stdinText), tempRoot, binary);
 
     const result = reply.result as Record<string, unknown> | undefined;
 

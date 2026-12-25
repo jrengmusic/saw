@@ -857,7 +857,9 @@ static void addStreamErrorEvent (jam::Array<InputValue>& events, jam::JsonFilter
 
     for (const auto& segment : errorDocument.getFailurePath())
     {
-        if (std::holds_alternative<int> (segment))
+        if (std::holds_alternative<std::nullptr_t> (segment))
+            eventDocument.addValue (pathArray, nullptr);
+        else if (std::holds_alternative<int> (segment))
             eventDocument.addValue (pathArray, static_cast<double> (std::get<int> (segment)));
         else
             eventDocument.addValue (pathArray, std::string_view { std::get<jam::String> (segment) });

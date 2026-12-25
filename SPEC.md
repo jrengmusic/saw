@@ -88,7 +88,7 @@ Every design decision in this specification rests on ARCHITECT's verbatim ruling
   - Parallel directory walks via `std::filesystem::directory_iterator` on macOS and Windows, skipping `.git` and ignored directories without descending (`"why not crossplatfrom using juce? and jam?"`), so named pipes and symbolic links are skipped by entry type.
   - Lock-free `Jobs::runRecursive` (atomics and `std::thread` workers) for the directory walk: each item is one folder, or one range of the entries of a listed folder, and it adds its subfolders as items. `Find` fuses the walk and the search.
   - Lock-free `Jobs::run` (`std::atomic<int>` + `std::thread` workers, direct calling-thread execution for `count == 1`) for parallel work on files and on the chunks of one large file.
-  - No lock anywhere. Each worker owns its state and its result slot. The undo cache publishes by one move of a complete record (§6.3).
+  - No lock in the code that a verb runs. Each worker owns its state and its result slot. The undo cache publishes by one move of a complete record (§6.3). `saw --mcp` holds one `jam::ThreadPool` worker for its calls (§5.8). The lock of that pool is outside the code that a verb runs.
   - `jam::Sha256` (`jam_cryptography`) for content and transaction hashes.
   - Raw UTF-8 views (`jam::Span<const std::string_view>`) parsed by `Arguments` for the command line (avoiding `jam::ArgumentList` whitespace trimming, empty-argument removal, and short-option matching defects).
   - `jam::simd` (`findByte`, `findBytePair`, `findAnyByte`, `findFingerprint`, `countByte`) and `jam::LiteralSet` for SIMD scanning. A literal search looks for its two rarest bytes. A set of literals uses one fingerprint pass.
@@ -112,7 +112,7 @@ Every design decision in this specification rests on ARCHITECT's verbatim ruling
 - ❌ Never spawn external subprocesses (`sed`, `awk`, `grep`, `diff`, `cmp`, `cp`, or any version-control program). The `--pager` option of `saw page` starts no pager.
 - ❌ Never write files on a default run without `--apply` (`"why not we make it always dry run by default. so destructive edit must be explicit."`).
 - ❌ Never store persistent daemon state or repository-local cache files.
-- ❌ Never use a lock, a condition variable, or a sleep on a search, walk, output, or transaction path.
+- ❌ Never use a lock, a condition variable, or a sleep on a search, walk, output, or transaction path. The queue of the `saw --mcp` worker (§5.8) is not on these paths.
 
 ---
 
@@ -808,7 +808,12 @@ Decisions: `"FASTER on ALL CASES. NON-NEGOTIABLE, NO EXCEPTIONS."`, `"cli isn't 
 | `directory` | Absolute path of the working directory for relative paths. |
 | `stdin` | Optional text for standard input. |
 
-The result is one JSON object: `status`, `output` and `errors`. `output` and `errors` are the standard output and the standard error of the same command line in the CLI, byte for byte. `status` is `ok` for exit code 0, `mismatch` for exit code 1, and `error` for exit code 2 or higher. The CLI keeps the integer exit code. Text that is not valid UTF-8 cannot be a JSON string, so its member is `outputBase64` or `errorsBase64` in place of `output` or `errors`. It runs one call at a time and holds no state between calls. `--apply` needs `--expect`, as in the CLI.
+The result is one JSON object: `status`, `output` and `errors`. `output` and `errors` are the standard output and the standard error of the same command line in the CLI, byte for byte, up to the reply limit. `status` is `ok` for exit code 0, `mismatch` for exit code 1, and `error` for exit code 2 or higher. The CLI keeps the integer exit code. Text that is not valid UTF-8 cannot be a JSON string, so its member is `outputBase64` or `errorsBase64` in place of `output` or `errors`. It holds no state between calls. `--apply` needs `--expect`, as in the CLI.
+
+- **Calls:** The calls run one at a time, in the order of the requests, on one worker thread. The server reads messages during a call, so a request that is not a call gets its reply at once.
+- **Cancel:** `notifications/cancelled` removes a call that waits. It stops a running `json` filter. Each other verb runs to its end, so a transaction is never cut. A cancelled call gives no reply.
+- **End:** When stdin closes, the running call ends as for a cancel. A call that waits does not start. The server sends no more replies, and exits `0`.
+- **Reply limit:** `output` and `errors` hold at most 1 MiB of the command's output together (`replyLimitBytes`), also with `--no-limit`; the trailers come in addition. The errors come first. The cut is at the end of a line. A kept text that does not end with a line end gets one before the trailer. Each member that lost a line ends with `saw: output limit — <printed> line(s) printed, <omitted> line(s) omitted. One reply holds at most 1048576 bytes.` JSON writes one byte of output as 13 bytes at most, so a reply stays below 16 MB.
 
 ### 5.9 Feature: `saw json`
 
@@ -829,6 +834,7 @@ saw json --run-tests [file] [--skip n] [--take n]
 - **Comments:** JSON with comments is an error.
 - **Variables:** `$ENV`, `$ARGS`, `$__loc__`, and the names of `--arg`, `--argjson`, `--slurpfile`, and `--rawfile` are set.
 - **Clock and environment:** `now`, `env`, `$ENV`, `localtime`, and `input_filename` read the clock, the environment, and the file name as inputs.
+- **Updates:** An update of an object or an array shares the old value. It copies no member that it does not change, and the old value stays as it was. String `+` on a text that `+` made writes only the added text. A slice, a trim, and a split piece of a string share its bytes. A write to an existing key keeps the place of the key, for `=`, `+`, and `*`. A string with an escape prints from its decoded text.
 - **Exit codes:** `0` success. `1` with `-e` when the last output is `false` or `null`. `2` usage error or missing file. `3` compile error. `4` with `-e` when there is no output. `5` parse error, runtime error, or `halt_error`.
 - **Run tests:** `--run-tests` reads a jq test file in place. It copies no test program. A case that expects a compile failure passes when the filter fails validation. The message text is not compared.
 
@@ -1033,7 +1039,9 @@ SAW contains zero CAROL-specific logic. After SAW builds and installs to `~/.loc
 - [ ] `saw undo --apply` reverses any applied transaction cleanly and refuses drifted files unless `--force` is passed.
 - [ ] `saw` preserves the line ending of each untouched line, trailing newline state, 0-byte files, symlink targets, file modes, access control lists, and extended attributes. It refuses hard-linked and read-only targets.
 - [ ] Directory walks apply the ignore rules of §4.4.1.
-- [ ] `saw json` gives the output bytes of `jq` 1.8.2 for every `json` row of `test/cases.md`. `saw json --run-tests` passes the 949 programs of the jq reference, except the programs that the reference marks `%%FAIL`, which must fail the same way.
+- [ ] `saw json` gives the output bytes of `jq` 1.8.2 for every `json` row of `test/cases.md`. `saw json --run-tests` passes the 879 programs of the jq reference, except the programs that the reference marks `%%FAIL`, which must fail the same way.
+- [ ] `saw json` updates grow in proportion to n log n in time and in memory: `reduce` with `.[$k] = $v`, `add` over objects, `from_entries`, `. + [$i]`, and string `+` from 250 to 20,000 steps.
+- [ ] `saw --mcp` replies to a request during a call, stops a cancelled `json` filter, and gives a reply below 16 MB for each output.
 - [ ] `saw page` gives the bytes of `bat -pp` for every `page` row of `test/cases.md`, and every byte of each input file in a pipe.
 - [ ] `saw write` creates, replaces, and undoes a file as the `write` rows of `test/cases.md` state, from the command line and from `saw --mcp`.
 - [ ] `saw patch` grows linearly from 1,000 to 16,000 entries. A JSON depth of 10,001 exits `2`.
@@ -1043,7 +1051,7 @@ SAW contains zero CAROL-specific logic. After SAW builds and installs to `~/.loc
 - [ ] Every verb runs without GUI initialization. The help frames are rendered at build time.
 - [ ] Every row of the §10.3 gate holds, with the same output as its reference.
 - [ ] The saw binary loads no macOS or Windows GUI framework (`otool -L`, `dumpbin /dependents`).
-- [ ] No lock exists in `Source/` and in the JAM code that a verb runs.
+- [ ] No lock exists in the code of `Source/` and of JAM that a verb runs. The queue lock of the `saw --mcp` worker (§5.8) is outside that code.
 - [ ] Literal `find` and `replace` scan the file bytes through views with zero whole-file string copies on read.
 - [ ] `jam::RegExp` exposes offset-based `findNext` returning match spans and captures. Runner cases on `find -r` and `replace -r` cover several matches on one line, capture groups, and zero-length matches.
 - [ ] One scout report exists for each benchmark pair of §10.3.

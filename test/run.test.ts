@@ -32,8 +32,13 @@ import {
     commandHasNonUtf8Byte,
     compareExitCodes,
     discoverMcpServer,
+    getMcpMeta,
+    getToolCall,
     isValidUtf8Bytes,
+    jqReferenceFolder,
     listMcpTools,
+    mcpReplyTimeoutMs,
+    openMcpSession,
     referenceBinary,
     runCliStep,
     runMcpToolCall,
@@ -611,3 +616,299 @@ describe("Engine defect and migration verifications", () => {
         }
     });
 });
+
+describe("MCP call queue and reply limit", () => {
+    const slowFilters = [
+        "reduce range (100000000) as $i (0; .)",
+        "[range (1000000000)] | length",
+        "[path (.[range (1000000000)])] | length",
+        "null | .[500000000] = 1 | length",
+        "\"x\" * 2000000000 | length",
+        "[range (100000)] - [range (100000)] | length",
+        "[range(100000)] | contains([range(100000)] | reverse)",
+        "[range(100000) | 0] | indices([range(50000) | 0] + [1])",
+        "null | setpath([536870911]; 1) | length",
+        "fromstream([[536870911], 1], [[536870911]]) | length",
+    ];
+    const replyLimitBytes = 1024 * 1024;
+    const replyLineLimitBytes = 16 * 1024 * 1024;
+    const largeBytes = 2 * 1024 * 1024;
+    const limitTrailer =
+        /saw: output limit — (\d+) line\(s\) printed, (\d+) line\(s\) omitted\. One reply holds at most 1048576 bytes\.\n$/;
+
+    async function readMessage(session: ReturnType<typeof openMcpSession>) {
+        const line = await session.readReply();
+
+        if (line === null) {
+            throw new Error("server closed its output");
+        }
+
+        const message = JSON.parse(line) as {
+            id: number;
+            result: { structuredContent: { status: string; output: string } };
+        };
+
+        return { bytes: Buffer.byteLength(line), id: message.id, structured: message.result.structuredContent };
+    }
+
+    function getCancel(requestId: number): Record<string, unknown> {
+        return { jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId } };
+    }
+
+    for (const filter of slowFilters) {
+        test(`cancel of a running call: ${filter}`, async () => {
+            const tempRoot = makeTempDirectory("saw-mcp-cancel-");
+
+            try {
+                writeFileSync(join(tempRoot, "a.txt"), "one\n");
+                const session = openMcpSession(tempRoot);
+                await session.send(getToolCall(1, ["json", "-n", filter], tempRoot));
+                await session.send({ jsonrpc: "2.0", id: 2, method: "server/discover", params: { _meta: getMcpMeta() } });
+                expect((await readMessage(session)).id).toBe(2);
+
+                await Bun.sleep(200);
+                await session.send(getCancel(1));
+                await session.send(getToolCall(3, ["count", "a.txt"], tempRoot));
+                const counted = await readMessage(session);
+                expect(counted.id).toBe(3);
+                expect(counted.structured.status).toBe("ok");
+
+                const closed = await session.close();
+                expect(closed.replies).toEqual([]);
+                expect(closed.code).toBe(0);
+            } finally {
+                rmSync(tempRoot, { recursive: true, force: true });
+            }
+        }, mcpReplyTimeoutMs);
+    }
+
+    test("cancel of a waiting call", async () => {
+        const tempRoot = makeTempDirectory("saw-mcp-waiting-");
+
+        try {
+            writeFileSync(join(tempRoot, "a.txt"), "one\n");
+            const session = openMcpSession(tempRoot);
+            await session.send(getToolCall(1, ["json", "-n", slowFilters[0]!], tempRoot));
+            await session.send(getToolCall(2, ["count", "a.txt"], tempRoot));
+            await session.send(getCancel(2));
+            await session.send(getCancel(1));
+            await session.send(getToolCall(3, ["count", "a.txt"], tempRoot));
+            expect((await readMessage(session)).id).toBe(3);
+
+            const closed = await session.close();
+            expect(closed.replies).toEqual([]);
+            expect(closed.code).toBe(0);
+        } finally {
+            rmSync(tempRoot, { recursive: true, force: true });
+        }
+    }, mcpReplyTimeoutMs);
+
+    test("request id again after a cancel", async () => {
+        const tempRoot = makeTempDirectory("saw-mcp-id-again-");
+
+        try {
+            writeFileSync(join(tempRoot, "a.txt"), "one\n");
+            const session = openMcpSession(tempRoot);
+            await session.send(getToolCall(1, ["json", "-n", slowFilters[0]!], tempRoot));
+            await session.send({ jsonrpc: "2.0", id: 2, method: "server/discover", params: { _meta: getMcpMeta() } });
+            expect((await readMessage(session)).id).toBe(2);
+
+            await Bun.sleep(200);
+            await session.send(getCancel(1));
+            await session.send(getToolCall(1, ["count", "a.txt"], tempRoot));
+            const counted = await readMessage(session);
+            expect(counted.id).toBe(1);
+            expect(counted.structured.status).toBe("ok");
+            expect(counted.structured.output).toContain("a.txt");
+
+            const closed = await session.close();
+            expect(closed.replies).toEqual([]);
+            expect(closed.code).toBe(0);
+        } finally {
+            rmSync(tempRoot, { recursive: true, force: true });
+        }
+    }, mcpReplyTimeoutMs);
+
+    test("write behind a read of the same file", async () => {
+        const tempRoot = makeTempDirectory("saw-mcp-write-behind-");
+
+        try {
+            const largePath = join(tempRoot, "large.txt");
+            const line = `${"x".repeat(63)}\n`;
+            const numLines = largeBytes / line.length;
+            writeFileSync(largePath, `${line.repeat(numLines)}target\n`);
+            const session = openMcpSession(tempRoot);
+            await session.send(getToolCall(1, ["page", "--no-limit", "large.txt"], tempRoot));
+            await session.send(getToolCall(2, ["replace", "target", "changed", "large.txt", "--apply", "--expect", "1"], tempRoot));
+
+            let reply = await readMessage(session);
+            expect(reply.id).toBe(1);
+
+            reply = await readMessage(session);
+            expect(reply.id).toBe(2);
+            expect(reply.structured.status).toBe("ok");
+
+            await session.close();
+            expect(bytesEqual(readBinaryFile(largePath)!, Buffer.from(`${line.repeat(numLines)}changed\n`, "utf8"))).toBe(true);
+        } finally {
+            rmSync(tempRoot, { recursive: true, force: true });
+        }
+    }, mcpReplyTimeoutMs);
+
+    test("reply trailer starts on its own line", async () => {
+        const tempRoot = makeTempDirectory("saw-mcp-trailer-");
+
+        try {
+            writeFileSync(join(tempRoot, "short.txt"), "abc");
+            writeFileSync(join(tempRoot, "long.txt"), `${"x".repeat(largeBytes - 1)}\n`);
+            const session = openMcpSession(tempRoot);
+            await session.send(getToolCall(1, ["page", "--no-limit", "short.txt", "long.txt"], tempRoot));
+            const reply = await readMessage(session);
+            await session.close();
+
+            expect(reply.structured.output).toBe(
+                "abc\nsaw: output limit — 1 line(s) printed, 1 line(s) omitted. One reply holds at most 1048576 bytes.\n",
+            );
+        } finally {
+            rmSync(tempRoot, { recursive: true, force: true });
+        }
+    }, mcpReplyTimeoutMs);
+
+    test("close of stdin behind a running call", async () => {
+        const tempRoot = makeTempDirectory("saw-mcp-close-");
+
+        try {
+            writeFileSync(join(tempRoot, "a.txt"), "one\n");
+            const session = openMcpSession(tempRoot);
+            await session.send(getToolCall(1, ["json", "-n", slowFilters[0]!], tempRoot));
+            await session.send(getToolCall(2, ["count", "a.txt"], tempRoot));
+
+            const closed = await session.close();
+            expect(closed.code).toBe(0);
+            expect(closed.signal).toBe(0);
+            expect(closed.replies).toEqual([]);
+        } finally {
+            rmSync(tempRoot, { recursive: true, force: true });
+        }
+    }, mcpReplyTimeoutMs);
+
+    test("two calls with the same request id", async () => {
+        const tempRoot = makeTempDirectory("saw-mcp-same-id-");
+
+        try {
+            writeFileSync(join(tempRoot, "a.txt"), "one\n");
+            const session = openMcpSession(tempRoot);
+            await session.send(getToolCall(1, ["count", "a.txt"], tempRoot));
+            await session.send(getToolCall(1, ["count", "a.txt"], tempRoot));
+            await session.send(getToolCall(2, ["count", "a.txt"], tempRoot));
+
+            let reply = await readMessage(session);
+
+            while (reply.id !== 2) {
+                reply = await readMessage(session);
+            }
+
+            const closed = await session.close();
+            expect(closed.code).toBe(0);
+        } finally {
+            rmSync(tempRoot, { recursive: true, force: true });
+        }
+    }, mcpReplyTimeoutMs);
+
+    test("calls keep their order", async () => {
+        const tempRoot = makeTempDirectory("saw-mcp-order-");
+
+        try {
+            writeFileSync(join(tempRoot, "a.txt"), "one\n");
+            const session = openMcpSession(tempRoot);
+            const ids = [1, 2, 3, 4, 5];
+
+            for (const id of ids) {
+                await session.send(getToolCall(id, ["count", "a.txt"], tempRoot));
+            }
+
+            const replied: number[] = [];
+
+            while (replied.length < ids.length) {
+                replied.push((await readMessage(session)).id);
+            }
+
+            expect(replied).toEqual(ids);
+            await session.close();
+        } finally {
+            rmSync(tempRoot, { recursive: true, force: true });
+        }
+    }, mcpReplyTimeoutMs);
+
+    test("reply limit cuts at a line end and states the omitted lines", async () => {
+        const tempRoot = makeTempDirectory("saw-mcp-limit-");
+
+        try {
+            const line = `${"x".repeat(63)}\n`;
+            const numLines = largeBytes / line.length;
+            writeFileSync(join(tempRoot, "large.txt"), line.repeat(numLines));
+            const session = openMcpSession(tempRoot);
+            await session.send(getToolCall(1, ["page", "--no-limit", "large.txt"], tempRoot));
+            const reply = await readMessage(session);
+            await session.close();
+
+            expect(reply.bytes).toBeLessThan(replyLineLimitBytes);
+
+            const trailer = limitTrailer.exec(reply.structured.output);
+            expect(trailer).not.toBeNull();
+            expect(Buffer.byteLength(reply.structured.output.slice(0, trailer!.index))).toBeLessThanOrEqual(replyLimitBytes);
+            expect(Number(trailer![1]) + Number(trailer![2])).toBe(numLines);
+        } finally {
+            rmSync(tempRoot, { recursive: true, force: true });
+        }
+    }, mcpReplyTimeoutMs);
+
+    test("reply limit omits a line that is longer than the limit", async () => {
+        const tempRoot = makeTempDirectory("saw-mcp-long-line-");
+
+        try {
+            writeFileSync(join(tempRoot, "long.txt"), `${"x".repeat(largeBytes - 1)}\n`);
+            const session = openMcpSession(tempRoot);
+            await session.send(getToolCall(1, ["page", "--no-limit", "long.txt"], tempRoot));
+            const reply = await readMessage(session);
+            await session.close();
+
+            expect(reply.structured.output).toBe(
+                "saw: output limit — 0 line(s) printed, 1 line(s) omitted. One reply holds at most 1048576 bytes.\n",
+            );
+        } finally {
+            rmSync(tempRoot, { recursive: true, force: true });
+        }
+    }, mcpReplyTimeoutMs);
+
+    test("reply limit does not apply on the command line", async () => {
+        const tempRoot = makeTempDirectory("saw-cli-no-limit-");
+
+        try {
+            const largePath = join(tempRoot, "large.txt");
+            writeFileSync(largePath, `${"x".repeat(63)}\n`.repeat(largeBytes / 64));
+
+            const result = await runCliStep(["page", "--no-limit", "large.txt"], null, tempRoot);
+            expect(result.code).toBe(0);
+            expect(bytesEqual(result.stdout, readBinaryFile(largePath)!)).toBe(true);
+        } finally {
+            rmSync(tempRoot, { recursive: true, force: true });
+        }
+    }, mcpReplyTimeoutMs);
+});
+
+for (const file of ["jq.test", "man.test", "manonig.test", "onig.test", "base64.test", "uri.test", "optional.test"]) {
+    const filePath = join(jqReferenceFolder, file);
+
+    test.skipIf(!existsSync(filePath))(`jq reference ${file}`, async () => {
+        const result = await runCliStep(
+            ["json", "-L", join(jqReferenceFolder, "modules"), "--run-tests", filePath],
+            null,
+            jqReferenceFolder,
+            sawBinary,
+            false,
+            { ...process.env, PAGER: "less" } as Record<string, string>,
+        );
+        expect(result.code, Buffer.from(result.stdout).toString("utf8")).toBe(0);
+    }, 60000);
+}

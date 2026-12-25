@@ -21,6 +21,15 @@ struct Stdio
     /** @brief Default maximum stdout byte budget before output limiting truncates and appends a trailer. */
     static constexpr size_t outputLimitBytes { 32 * 1024 };
 
+    /** @brief Largest number of output bytes in one reply of the MCP server.
+     *
+     *  The limit applies to all commands, also to those that take `--all`. A client reads one reply as one
+     *  line, and it can close the connection when the line is too long. The output of a command on a large
+     *  tree would do that, and the client would lose each call of the session. The limit is much larger
+     *  than outputLimitBytes, because `--all` asks for the full output.
+     */
+    static constexpr size_t replyLimitBytes { 1024 * 1024 };
+
     /** @brief Line feed that ends each line of a diagnostic and each summary line. */
     static constexpr std::string_view newline { "\n" };
 
@@ -118,6 +127,15 @@ struct Stdio
         return diagnostic;
     }
 
+    /** @brief Makes a failed status from message pieces, so that no caller joins the text itself.
+     *
+     *  Use it where the failure must travel as a jam::Result. getFailure() is the form for a complete output.
+     *
+     *  @tparam Pieces The types of the pieces.
+     *  @param pieces  The pieces of the message, without the program name and without a newline.
+     *
+     *  @return The failed status.
+     */
     template <typename... Pieces>
     static jam::Result fail (const Pieces&... pieces)
     {
@@ -171,6 +189,22 @@ struct Stdio
      *  @return Tuple of the bounded output, remaining bytes, updated printed line count, and omitted line count.
      */
     static std::tuple<Output, size_t, int, int> getLimitedOutput (Output output, size_t remainingBytes, int printedLines);
+
+    /** @brief Limits both streams of a command to the bytes of one MCP reply.
+     *
+     *  The errors take their bytes first and the output takes the remaining bytes, because a caller that
+     *  loses the errors cannot tell why the output is wrong. Each stream is cut at the end of a line, and
+     *  each cut stream ends with a line that gives the printed and the omitted lines. Those last lines come
+     *  on top of the limit.
+     *
+     *  The command line has no such limit. Use getLimitedOutput() for the default budget of a verb.
+     *
+     *  @param output The complete output of a command. It is moved into the result.
+     *
+     *  @return The output with the same exit code.
+     *  @see replyLimitBytes
+     */
+    static Output getReplyOutput (Output output);
 
     /** @brief Passes the pieces of the diagnostic line of a failure to a function, in order, without building the line.
      *

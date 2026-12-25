@@ -73,6 +73,7 @@ private:
      *  @param file        The file to read.
      *  @param displayPath The display path of the file.
      *  @param isExplicit  True when the file was named on the command line.
+     *  @param isShowingPathPrefix True when each line starts with the display path, because the command reads more than one file.
      *  @param source    The source of the input, passed to TextDocument::getInput.
      *
      *  @return The read status, and the documents of the selected lines.
@@ -87,6 +88,7 @@ private:
      *  @param input       The input that holds the bytes. Ownership passes to a borrowed document.
      *  @param displayPath The display path of the input.
      *  @param isExplicit  True when the input was named on the command line.
+     *  @param isShowingPathPrefix True when each line starts with the display path, because the command reads more than one file.
      *
      *  @return The read status, and the documents of the selected lines.
      */
@@ -95,6 +97,8 @@ private:
     /** @brief Appends one selected line, with its line number or hash prefix, and its line ending.
      *
      *  @param output     The text that receives the line.
+     *  @param displayPath The display path that the prefix shows.
+     *  @param isShowingPathPrefix True when the line starts with the display path.
      *  @param lineNumber The one-based number of the line.
      *  @param line       The line bytes, without the line ending.
      *  @param ending    The line ending of the line, as TextDocument::getLineEnding gives it.
